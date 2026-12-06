@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { auth } from 'express-openid-connect';
-import Stripe from 'stripe';
 
 const events = new Set([
   'checkout.session.completed',
@@ -63,6 +61,28 @@ export function registerBillingPilot(app, db, { env = process.env, stripeClient 
     app.get('/api/billing/status', (_req, res) => res.json({ configured: false }));
     return;
   }
+  let initialized;
+  app.use(async (req, res, next) => {
+    if (
+      req.path !== '/api/webhooks/stripe-billing' &&
+      !req.path.startsWith('/api/billing/')
+    )
+      return next();
+    initialized ??= createBillingRouter(db, config, stripeClient).catch((error) => {
+      initialized = undefined;
+      throw error;
+    });
+    const router = await initialized;
+    return router(req, res, next);
+  });
+}
+
+async function createBillingRouter(db, config, stripeClient) {
+  const [{ auth }, { default: Stripe }] = await Promise.all([
+    import('express-openid-connect'),
+    import('stripe'),
+  ]);
+  const routes = Router();
   const { org, customer, origin, monthly, annual, webhookSecret } = config;
   const prices = { monthly, annual };
   const stripe = stripeClient || new Stripe(config.apiKey, { maxNetworkRetries: 1, timeout: 8000 });
@@ -110,7 +130,7 @@ export function registerBillingPilot(app, db, { env = process.env, stripeClient 
     }
   }
 
-  app.post('/api/webhooks/stripe-billing', async (req, res) => {
+  routes.post('/api/webhooks/stripe-billing', async (req, res) => {
     let event;
     try {
       event = stripe.webhooks.constructEvent(
@@ -198,5 +218,6 @@ export function registerBillingPilot(app, db, { env = process.env, stripeClient 
       return res.status(409).json({ code: 'CHECKOUT_UNAVAILABLE' });
     return res.json({ url: session.url });
   });
-  app.use('/api/billing', router);
+  routes.use('/api/billing', router);
+  return routes;
 }
