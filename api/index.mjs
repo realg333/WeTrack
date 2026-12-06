@@ -5,7 +5,11 @@ import { afterResponse } from '../server/background.mjs';
 export default async function handler(req, res) {
   try {
     const app = await cloudApp();
-    if (req.method === 'GET' && /^\/api\/dashboard(?:\?|$)/.test(req.url)) {
+    if (
+      !app.locals.identityPilot &&
+      req.method === 'GET' &&
+      /^\/api\/dashboard(?:\?|$)/.test(req.url)
+    ) {
       const project = new URL(req.url, 'http://localhost').searchParams.get('project');
       if (project)
         waitUntil(

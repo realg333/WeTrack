@@ -19,9 +19,9 @@ export function reportSales(db, projectId, start, end, currency) {
         a.name AS adset_name,ad.name AS ad_name,st.utm_term,st.adset_reference,st.ad_reference,
         ma.updated_at AS attribution_updated_at,
         CASE WHEN ma.sale_id IS NOT NULL THEN 'manual' WHEN s.campaign_id IS NOT NULL THEN 'automatic' ELSE 'unattributed' END AS attribution_method
-      FROM sales s LEFT JOIN campaigns c ON c.id=s.campaign_id
+      FROM sales s LEFT JOIN campaigns c ON c.id=s.campaign_id AND c.project_id=s.project_id
       LEFT JOIN sale_attribution sa ON sa.sale_id=s.id
-      LEFT JOIN ad_sets a ON a.id=sa.adset_id AND a.campaign_id=s.campaign_id
+      LEFT JOIN ad_sets a ON a.id=sa.adset_id AND a.campaign_id=c.id
       LEFT JOIN ads ad ON ad.id=sa.ad_id AND ad.adset_id=a.id
       LEFT JOIN sale_tracking st ON st.sale_id=s.id
       LEFT JOIN manual_sale_attribution ma ON ma.sale_id=s.id
