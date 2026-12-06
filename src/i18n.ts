@@ -2,6 +2,12 @@ export const languages = [
   ['pt-BR', 'Português'],
   ['en', 'English'],
   ['es', 'Español'],
+  ['es-ES', 'Español (España)'],
+  ['es-419', 'Español (Latinoamérica)'],
+  ['uk-UA', 'Українська'],
+  ['pl-PL', 'Polski'],
+  ['ru-RU', 'Русский'],
+  ['vi-VN', 'Tiếng Việt'],
   ['fr', 'Français'],
   ['de', 'Deutsch'],
   ['zh-CN', '中文'],
@@ -9,13 +15,26 @@ export const languages = [
   ['hi', 'हिन्दी'],
   ['ar', 'العربية'],
 ] as const;
-let selected = 'pt-BR';
+const aliases: Record<string, string> = { 'en-us': 'en' };
+const resolveLanguage = (code: string) => {
+  const normalized = code.toLowerCase();
+  return (
+    aliases[normalized] ||
+    languages.find(([key]) => key.toLowerCase() === normalized)?.[0] ||
+    languages.find(([key]) => key.toLowerCase().split('-')[0] === normalized.split('-')[0])?.[0]
+  );
+};
+
+let selected = 'en';
 try {
   const candidate =
     new URLSearchParams(location.search).get('lang') || localStorage.getItem('wt_language');
-  if (languages.some(([code]) => code === candidate)) selected = candidate!;
+  selected =
+    (candidate && resolveLanguage(candidate)) ||
+    navigator.languages.map(resolveLanguage).find(Boolean) ||
+    'en';
 } catch {
-  /* Storage may be disabled. Portuguese remains available. */
+  /* Storage may be disabled. */
 }
 export const language = selected;
 const loaders: Record<string, () => Promise<{ default: Record<string, string> }>> = {
@@ -28,7 +47,9 @@ const loaders: Record<string, () => Promise<{ default: Record<string, string> }>
   hi: () => import('./locales/hi.json'),
   ar: () => import('./locales/ar.json'),
 };
-const catalog = loaders[language] ? (await loaders[language]()).default : {};
+const base = language.split('-')[0];
+const loader = loaders[language] || loaders[base] || (language !== 'pt-BR' ? loaders.en : null);
+const catalog = loader ? (await loader()).default : {};
 export const locale = language === 'en' ? 'en-US' : language;
 export function t<T extends string>(source: T, values?: unknown[]): T {
   if (typeof source !== 'string') return source;

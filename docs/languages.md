@@ -1,6 +1,8 @@
 # Idiomas da interface
 
-O seletor global oferece pt-BR, en, es, fr, de, zh-CN, ja, hi e ar. A escolha fica no navegador e pode ser compartilhada com `?lang=en`. A troca recarrega a página, preservando caminho, hash e outros parâmetros. Não altere o idioma com formulários ainda não salvos.
+O seletor global oferece pt-BR, en, es, es-ES, es-419, uk-UA, pl-PL, ru-RU, vi-VN, fr, de, zh-CN, ja, hi e ar. A escolha fica no navegador e pode ser compartilhada com `?lang=en-US`. Na primeira visita o navegador sugere o idioma e o fallback é inglês. A troca recarrega a página, preservando caminho, hash e outros parâmetros.
+
+A landing page, o portal de teste de cobrança e o painel financeiro consolidado usam chaves de `src/landing-messages.ts` para os idiomas prioritários. As variantes do espanhol compartilham o texto, com formatos regionais próprios. Os módulos legados do dashboard usam inglês para idiomas sem catálogo completo.
 
 As traduções são catálogos estáticos carregados por idioma. Nenhum dado de conta, campanha ou cliente é enviado para tradução durante o uso. Valores monetários mantêm a moeda original e usam a formatação do idioma; os relatórios mantêm o fuso de Brasília. Os textos originais ficam como fallback.
 

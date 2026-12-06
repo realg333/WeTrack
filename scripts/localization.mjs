@@ -112,7 +112,11 @@ export default function localization() {
     name: 'wetrack-localization',
     enforce: 'pre',
     transform(code, id) {
-      if (!/[\\/]src[\\/].*\.(tsx|ts)$/.test(id) || /[\\/](i18n|LanguagePicker)\./.test(id)) return;
+      if (
+        !/[\\/]src[\\/].*\.(tsx|ts)$/.test(id) ||
+      /[\\/](i18n|LanguagePicker|Landing|landing-messages|BillingPilot|ConsolidatedReport|main)\./.test(id)
+      )
+        return;
       return { code: collectAndTransform(code, id, () => {}), map: null };
     },
   };

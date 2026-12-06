@@ -1,6 +1,7 @@
 import { locale, t } from './i18n';
-export const brl = (value: number, currency = 'BRL') =>
-  new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value);
+export const formatCurrency = (value: number, currency: string, displayLocale = locale) =>
+  new Intl.NumberFormat(displayLocale, { style: 'currency', currency }).format(value);
+export const brl = (value: number, currency = 'BRL') => formatCurrency(value, currency);
 export const number = (value: number) =>
   new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
 export const decimal = (value: number, digits = 2) =>

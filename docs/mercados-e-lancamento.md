@@ -1,0 +1,48 @@
+# Mercados para o lançamento do WeTrack
+
+6 de dezembro de 2026
+
+## Onde vender primeiro
+
+| Prioridade | Mercado                                   | Primeiro teste comercial                                                                                                                                                                                                                                                                                     |
+| ---------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1          | Brasil                                    | Gestores de Meta Ads que vendem via Hotmart/Cakto ou fecham pelo WhatsApp. Mostrar o percurso do anúncio à venda e o custo real da operação em reais. Usar o plano brasileiro vigente para medir conversão quando o checkout estiver disponível.                                                             |
+| 1          | EUA e Reino Unido                         | Um único piloto em inglês para afiliados e agências pequenas. Demonstrar Click ID, Postback S2S e integração de pedidos em uma oferta já ativa. Separar EUA e Reino Unido nas métricas e validar cobrança em USD/GBP antes de escalar.                                                                       |
+| 2          | Polônia e Ucrânia                         | Recrutar pequenos grupos de media buyers por comunidades e redes de afiliados, com demo em polonês e ucraniano. Testar a proposta de consolidar mídia e payout em PLN/UAH e medir a qualidade da atribuição em campanhas reais.                                                                              |
+| 2          | Espanha e México                          | Validar duas versões do espanhol com o mesmo fluxo. Espanha para agências e compradores em EUR. México para operadores de Meta Ads, vendas por WhatsApp e demanda por cobrança em MXN.                                                                                                                       |
+| 3          | Vietnã                                    | Piloto com um parceiro local de e-commerce. Priorizar onboarding em vietnamita e mapeamento do checkout e canais usados pela coorte. Validar conectores locais antes de prometer cobertura.                                                                                                                  |
+| 3          | Romênia, Alemanha, França e Países Baixos | Testar via parceiros com demanda comprovada. Usar inglês no piloto e priorizar adaptação comercial conforme o retorno por mercado.                                                                                                                                                                           |
+| Aguardar   | Rússia                                    | Manter russo como idioma de interface para equipes que o preferem em mercados atendidos. Adiar venda doméstica até validar restrições, banco emissor e capacidade de suporte. [Stripe sobre sanções e meios de pagamento](https://support.stripe.com/questions/sanctions-on-russia-and-belarus?locale=en-GB) |
+
+O Brasil registrou R$ 42,7 bilhões em investimento em publicidade digital em 2025. Nos EUA, o IAB/PwC apurou US$ 294,6 bilhões em receita publicitária digital no mesmo ano. A vantagem de iniciar pelo Brasil é o encaixe dos conectores e do fluxo de WhatsApp. Inglês reaproveita a mesma oferta e documentação para testar o alcance internacional. [IAB Brasil](https://iabbrasil.com.br/pesquisa-digital-adspend-2026/) · [Meio & Mensagem](https://www.meioemensagem.com.br/midia/iab-publicidade-digital-atinge-r-427-bilhoes-em-2025) · [IAB/PwC](https://www.iab.com/news/digital-ad-revenue-climbs-to-nearly-300b-as-iab-celebrates-30-year-anniversary/)
+
+A Europa movimentou € 131,1 bilhões em publicidade digital em 2025. No recorte comparável publicado para 2024, Polônia (€ 2,19 bi), Ucrânia (€ 886 mi) e Romênia (€ 159 mi) sustentam a ordem dos pilotos no Leste Europeu. O Vietnã tem GMV digital estimado em US$ 49 bilhões em 2026. O GMV inclui e-commerce, viagens e outros setores e deve ser usado como indicador de atividade digital. Nenhuma dessas cifras estima a demanda por trackers. [IAB Europe 2025](https://iabeurope.eu/iab-europes-adex-benchmark-2025-report/) · [Mercados individuais IAB Europe 2024](https://iabeurope.eu/wp-content/uploads/IAB-Europe_AdEx-Benchmark-2024-Report_FINAL.pdf#page=15) · [Google, Temasek e Bain, e-Conomy SEA 2026](https://services.google.com/fh/files/misc/vietnam_e_conomy_sea_2026_report.pdf#page=6)
+
+## Como avaliar os pilotos
+
+1. Conduzir dez conversas qualificadas por mercado prioritário. Confirmar fonte de tráfego, checkout ou rede de afiliados, volume mensal e moedas de gasto e payout.
+2. Acompanhar a solicitação, conexão de tráfego, recebimento da primeira conversão elegível e primeira venda atribuída. Medir o tempo até a primeira atribuição e a retenção de operações após 7 e 30 dias.
+3. Comparar custo por workspace ativado e taxa de pagamento aprovado por mercado. Separar resultados por país e idioma para identificar fricção de cobrança, localização ou conectores.
+
+A UTMify apresenta claramente o que entra no plano e qual é o custo por volume. A RedTrack dá caminhos diferentes para experimentar e comprar. A página do WeTrack usa um painel interativo com dados de exemplo, uma explicação do clique à venda e um pedido de acesso com país e equipe. [Preços da UTMify](https://www.utmify.com.br/precos/) · [Planos da RedTrack](https://www.redtrack.io/pricing/)
+
+## Stripe e autenticação
+
+- Usar preços recorrentes em USD e testar Adaptive Pricing no Checkout. Confirmar valor apresentado, moeda, renovação e disponibilidade de cartão, Link, Apple Pay e Google Pay no dispositivo e na conta de teste. O Stripe exige métodos compatíveis com a moeda de integração e a moeda local nesse fluxo. [Adaptive Pricing para assinaturas](https://support.stripe.com/questions/adaptive-pricing-for-subscriptions) · [Compatibilidade de métodos](https://docs.stripe.com/payments/payment-methods/payment-method-support)
+- Para recorrência regional, testar Pix Automático em BRL, BLIK em PLN e SEPA Direct Debit em EUR, com os requisitos de elegibilidade da conta e renovação de cada método. Reservar Przelewy24 para cobranças avulsas. [Pix](https://docs.stripe.com/payments/pix) · [BLIK](https://docs.stripe.com/payments/blik) · [SEPA](https://docs.stripe.com/payments/sepa-debit) · [Przelewy24](https://docs.stripe.com/payments/p24)
+- Registrar a organização no tenant Auth0 escolhido, ligar a conexão de autenticação da organização e validar o claim `org_id` no servidor. O painel atual usa uma sessão de administrador compartilhada. A cobrança pública depende de autenticação por membro, escopo de dados por organização e testes de isolamento em todos os pontos de entrada de relatórios e operações. [Tokens e Organizations do Auth0](https://auth0.com/docs/manage-users/organizations/using-tokens)
+- No piloto, validar `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated` e `customer.subscription.deleted` em modo de teste. Conferir reenvio, atraso, renovação e cancelamento antes de ligar o provisionamento. [Webhooks de assinaturas do Stripe](https://docs.stripe.com/billing/subscriptions/webhooks)
+
+### Piloto no código
+
+O portal `/billing` aceita a organização configurada no Auth0 e uma conta de cliente dedicada no ambiente de teste do Stripe. O identificador da organização é verificado na sessão. O webhook usa o corpo original para validar a assinatura, consulta a situação vigente no Stripe e registra cada evento processado no banco. O resultado fica no portal de teste.
+
+1. No Auth0, crie uma organização de piloto, habilite a conexão e convide os membros que podem testar faturamento. Cadastre uma aplicação **Regular Web Application**, com callback `{PUBLIC_URL}/api/billing/callback` e retorno de logout `{PUBLIC_URL}/billing`.
+2. No Stripe em modo de teste, configure o cliente dedicado, dois preços recorrentes em USD e o webhook `{PUBLIC_URL}/api/webhooks/stripe-billing` com os quatro eventos acima. Os IDs devem pertencer ao mesmo ambiente de teste.
+3. Preencha no servidor as variáveis de piloto listadas em `.env.example`. Mantenha credenciais no ambiente de execução. O código aceita chaves de teste.
+4. Entre com um membro e com uma conta fora da organização, finalize o Checkout com um meio de pagamento de teste e confirme a mudança de situação após receber o evento. Valide também reenvio e cancelamento. A sessão do piloto oferece acesso somente à cobrança de teste.
+
+## Operação atual
+
+- A área de configurações do painel exporta as solicitações de acesso para usuários com sessão administrativa. O formulário registra o pedido. A equipe comercial responde por e-mail.
+- A visão **Financeiro consolidado** preserva os valores de origem e converte gastos, receitas e custos para USD, EUR, BRL, PLN, UAH ou GBP. Usa a última taxa diária de referência até a data da transação, em uma janela de até 14 dias, com cache de uma hora. O limite de ingestão atual é BRL e USD. Para custos fixos e percentuais, a mesma configuração do workspace é aplicada na moeda original de cada grupo diário antes da conversão. ROI é lucro líquido dividido pelo Ad Spend e aparece sem valor quando o gasto é zero. [Metodologia das taxas Frankfurter](https://frankfurter.dev/methodology/)

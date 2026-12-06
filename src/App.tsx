@@ -67,6 +67,8 @@ import WhatsAppPage from './WhatsAppPage';
 import WebinarPage from './WebinarPage';
 import SaleAttribution from './SaleAttribution';
 import FeeSettings from './FeeSettings';
+import ConsolidatedReport from './ConsolidatedReport';
+import { landingT } from './landing-messages';
 import type { Dashboard, Page, Project, Sale } from './types';
 
 const navigation = [
@@ -665,6 +667,7 @@ export default function App() {
                     currency={data.currency}
                     onConfigureFees={() => setFeesOpen(true)}
                   />
+                  <ConsolidatedReport key={project} project={project} start={data.start} end={data.end} />
                   <div className="secondary-metrics">
                     {[
                       {
@@ -1670,6 +1673,11 @@ function SettingsPage({
           <Settings2 size={15} />
           Gerenciar workspaces
         </button>
+        {!localMode && (
+          <a className="button secondary full-width" href="/api/access-requests/export" download>
+            {landingT('dashboard.access.export')}
+          </a>
+        )}
         <ShieldCheck size={28} />
         <h2>Seu ambiente</h2>
         <dl className="detail-list">

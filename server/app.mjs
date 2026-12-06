@@ -45,6 +45,9 @@ import { feeSchema, readFees } from './fees.mjs';
 import { rememberSaleIdentity } from './whatsapp-sales.mjs';
 import { registerWhatsApp } from './whatsapp.mjs';
 import { registerWebinar } from './webinar.mjs';
+import { registerAccessRequests } from './access-requests.mjs';
+import { createFxReport, displayCurrency } from './fx-report.mjs';
+import { registerBillingPilot } from './billing-pilot.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const id = (prefix) => `${prefix}_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
@@ -107,6 +110,12 @@ export function createApp(db, options = {}) {
     if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     next();
   });
+  registerAccessRequests(app, db, {
+    secretKey,
+    admin: (req) =>
+      Boolean(password && sessionValid(req.headers.cookie?.match(/(?:^|;\s*)wt_session=([^;]+)/)?.[1])),
+  });
+  registerBillingPilot(app, db, options.billing);
   const project = (value) => {
     const p = db.prepare('SELECT * FROM projects WHERE id=?').get(String(value || 'demo'));
     if (!p) throw Object.assign(new Error('Operação não encontrada.'), { status: 404 });
@@ -334,6 +343,13 @@ export function createApp(db, options = {}) {
     const currency = z.enum(['BRL', 'USD']).default('BRL').parse(req.query.currency);
     res.json(dashboardReport(db, p, r.start, r.end, currency));
     if (!options.serverless && !p.demo) void rules.run(p.id).catch(() => {});
+  });
+  const fxReport = createFxReport(db, options.fxTransport);
+  app.get('/api/dashboard/consolidated', async (req, res) => {
+    const p = project(req.query.project);
+    const { start, end } = range(req.query);
+    const currency = displayCurrency.parse(req.query.currency);
+    res.json(await fxReport(p.id, start, end, currency));
   });
   app.get('/api/ad-hierarchy', (req, res) => {
     const p = project(req.query.project),

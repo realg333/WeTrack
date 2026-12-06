@@ -6684,6 +6684,14 @@ form > label > input {
   }
 }
 
+.consolidated-report { padding: 15px 18px; margin-block: 15px; }
+.consolidated-report summary { cursor: pointer; font-weight: 700; }
+.consolidated-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-block: 14px; }
+.consolidated-heading label { display: flex; align-items: center; gap: 9px; }
+.consolidated-heading select { min-height: 35px; }
+.consolidated-heading p, .consolidated-report dt { font-size: 12px; }
+.consolidated-report dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 12px; }
+.consolidated-report dd { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
 .language-picker {
   position: fixed;
   inset-block-end: 14px;

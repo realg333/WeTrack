@@ -1,4 +1,6 @@
 {
+  "Solicitações de acesso:": "Access requests:",
+  "registramos o e-mail, o nome da equipe ou empresa, o país ou região, o idioma e a data do envio para responder à solicitação. Para limitar envios abusivos, usamos um identificador técnico temporário derivado do IP.": "We record your email, team or company, country or region, language, and submission date to respond to your request. We use a temporary identifier derived from your IP address to limit abusive submissions.",
   "Cadastre um pixel, instale o script no site ou envie eventos pela API.": "Register a pixel, install the script on the website or send events via the API.",
   "Cadastre uma campanha para organizar e atribuir suas vendas.": "Register a campaign to organize and attribute your sales.",
   "Cadastro e seleção de produtos/eventos": "Registration and selection of products/events",

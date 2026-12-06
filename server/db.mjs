@@ -69,6 +69,12 @@ export function createDatabase(
     CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id), cookie_hash TEXT NOT NULL, expires_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS admin_sessions (id_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS access_requests (email TEXT NOT NULL, organization TEXT NOT NULL, country TEXT NOT NULL, locale TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(email,organization));
+    CREATE INDEX IF NOT EXISTS access_requests_recent ON access_requests(created_at DESC);
+    CREATE TABLE IF NOT EXISTS access_request_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS billing_test_organizations (org_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'none', sync_revision INTEGER NOT NULL DEFAULT 0, applied_revision INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS billing_test_attempts (org_id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL, period TEXT NOT NULL, expires_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS billing_test_receipts (id TEXT PRIMARY KEY, received_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS webinar_people (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), integration_id TEXT NOT NULL REFERENCES integrations(id), webinar_id TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, created_at TEXT NOT NULL, last_seen TEXT NOT NULL, received_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS webinar_people_project ON webinar_people(project_id,last_seen);
     CREATE TABLE IF NOT EXISTS webinar_events (id TEXT PRIMARY KEY, person_id TEXT NOT NULL REFERENCES webinar_people(id) ON DELETE CASCADE, external_id TEXT NOT NULL, event TEXT NOT NULL, occurred_at TEXT NOT NULL, sec INTEGER NOT NULL, details TEXT NOT NULL);
