@@ -2,8 +2,12 @@ import { createDatabase } from './db.mjs';
 import { createApp } from './app.mjs';
 import { loadSecretKey } from './meta.mjs';
 const host = process.env.HOST || '127.0.0.1';
-if (!['127.0.0.1', 'localhost', '::1'].includes(host) && !process.env.ADMIN_PASSWORD)
-  throw new Error('Configure ADMIN_PASSWORD antes de expor o painel na rede.');
+if (
+  !['127.0.0.1', 'localhost', '::1'].includes(host) &&
+  !process.env.ADMIN_PASSWORD &&
+  process.env.WETRACK_IDENTITY_PILOT !== '1'
+)
+  throw new Error('Configure a autenticação antes de expor o painel na rede.');
 const db = createDatabase();
 const app = createApp(db, {
   secretKey: loadSecretKey(process.env.SECRETS_KEY_PATH || './data/secret.key'),

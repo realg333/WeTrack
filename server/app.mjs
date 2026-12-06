@@ -48,6 +48,7 @@ import { registerWebinar } from './webinar.mjs';
 import { registerAccessRequests } from './access-requests.mjs';
 import { createFxReport, displayCurrency } from './fx-report.mjs';
 import { registerBillingPilot } from './billing-pilot.mjs';
+import { createIdentity } from './identity.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const id = (prefix) => `${prefix}_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
@@ -81,6 +82,9 @@ export function createApp(db, options = {}) {
     await meta.drain();
   };
   const password = options.password ?? process.env.ADMIN_PASSWORD;
+  const pilot = options.identityPilot ?? process.env.WETRACK_IDENTITY_PILOT === '1';
+  const identity = pilot && createIdentity(db, process.env.PUBLIC_URL?.startsWith('https:'));
+  app.locals.identityPilot = pilot;
   if (options.serverless) app.set('trust proxy', 1);
   const sessionValid = (sid) =>
     Boolean(
@@ -113,7 +117,11 @@ export function createApp(db, options = {}) {
   registerAccessRequests(app, db, {
     secretKey,
     admin: (req) =>
-      Boolean(password && sessionValid(req.headers.cookie?.match(/(?:^|;\s*)wt_session=([^;]+)/)?.[1])),
+      Boolean(
+        !pilot &&
+          password &&
+          sessionValid(req.headers.cookie?.match(/(?:^|;\s*)wt_session=([^;]+)/)?.[1]),
+      ),
   });
   registerBillingPilot(app, db, options.billing);
   const project = (value) => {
@@ -121,6 +129,10 @@ export function createApp(db, options = {}) {
     if (!p) throw Object.assign(new Error('Operação não encontrada.'), { status: 404 });
     return p;
   };
+  const reportingProject = (req) =>
+    identity
+      ? identity.project(req.identityUser.id, req.query.project)
+      : project(req.query.project);
   const publicPath = (req) =>
     req.path.startsWith('/api/collect/') ||
     req.path.startsWith('/api/webhooks/') ||
@@ -136,13 +148,29 @@ export function createApp(db, options = {}) {
   app.use('/api', (req, res, next) => {
     // originalUrl retains the /api mount prefix.
     const full = { path: req.originalUrl.split('?')[0] };
-    if (publicPath(full)) return next();
+    if (
+      pilot &&
+      (full.path.startsWith('/api/meta/oauth/start/') || full.path === '/api/meta/oauth/callback')
+    )
+      return res.status(403).json({ error: 'Recurso indisponível no piloto.' });
+    const pilotLogin = pilot && full.path === '/api/login' && req.method === 'POST';
+    if (publicPath(full) && !pilotLogin) return next();
     const sessionId = req.headers.cookie
       ?.split(';')
       .map((s) => s.trim())
       .find((s) => s.startsWith('wt_session='))
       ?.slice(11);
-    if (password && !sessionValid(sessionId))
+    if (identity && !pilotLogin) {
+      req.identityUser = identity.principal(req);
+      if (!req.identityUser)
+        return res.status(401).json({ error: 'Entre para acessar sua operação.' });
+      const read = ['GET', 'HEAD'].includes(req.method);
+      const pilotRoute =
+        (read &&
+          ['/api/projects', '/api/dashboard', '/api/dashboard/consolidated'].includes(full.path)) ||
+        (req.method === 'POST' && full.path === '/api/logout');
+      if (!pilotRoute) return res.status(403).json({ error: 'Recurso indisponível no piloto.' });
+    } else if (!pilot && password && !sessionValid(sessionId))
       return res.status(401).json({ error: 'Entre para acessar sua operação.' });
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers.origin) {
       const allowed = new Set([
@@ -213,6 +241,10 @@ export function createApp(db, options = {}) {
     res.status(result.ok ? 200 : 502).json({ ...result, scheduler: rules.schedulerStatus() });
   });
   app.get('/api/session', (req, res) => {
+    if (identity) {
+      const user = identity.principal(req);
+      return res.json({ authenticated: Boolean(user), local: false, identityPilot: true });
+    }
     const sid = req.headers.cookie
       ?.split(';')
       .map((s) => s.trim())
@@ -224,6 +256,7 @@ export function createApp(db, options = {}) {
     });
   });
   app.post('/api/login', (req, res) => {
+    if (identity) return identity.login(req, res);
     const key = hash(req.ip || 'unknown');
     const attempt = db
       .prepare('SELECT count,expires_at AS until FROM login_attempts WHERE ip_hash=?')
@@ -254,6 +287,7 @@ export function createApp(db, options = {}) {
     res.json({ ok: true });
   });
   app.post('/api/logout', (req, res) => {
+    if (identity) return identity.logout(req, res);
     const sid = req.headers.cookie
       ?.split(';')
       .map((s) => s.trim())
@@ -263,8 +297,12 @@ export function createApp(db, options = {}) {
     res.setHeader('Set-Cookie', 'wt_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
     res.json({ ok: true });
   });
-  app.get('/api/projects', (_req, res) =>
-    res.json(db.prepare('SELECT * FROM projects ORDER BY demo DESC').all()),
+  app.get('/api/projects', (req, res) =>
+    res.json(
+      identity
+        ? identity.projects(req.identityUser.id)
+        : db.prepare('SELECT * FROM projects ORDER BY demo DESC').all(),
+    ),
   );
   const projectName = z.string().trim().min(2).max(80);
   const ensureUniqueProjectName = (name, except = '') => {
@@ -338,15 +376,15 @@ export function createApp(db, options = {}) {
     res.json(fees);
   });
   app.get('/api/dashboard', (req, res) => {
-    const p = project(req.query.project),
+    const p = reportingProject(req),
       r = range(req.query);
     const currency = z.enum(['BRL', 'USD']).default('BRL').parse(req.query.currency);
     res.json(dashboardReport(db, p, r.start, r.end, currency));
-    if (!options.serverless && !p.demo) void rules.run(p.id).catch(() => {});
+    if (!pilot && !options.serverless && !p.demo) void rules.run(p.id).catch(() => {});
   });
   const fxReport = createFxReport(db, options.fxTransport);
   app.get('/api/dashboard/consolidated', async (req, res) => {
-    const p = project(req.query.project);
+    const p = reportingProject(req);
     const { start, end } = range(req.query);
     const currency = displayCurrency.parse(req.query.currency);
     res.json(await fxReport(p.id, start, end, currency));

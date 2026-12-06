@@ -126,7 +126,10 @@ let application;
 export function cloudApp() {
   if (!application)
     application = (async () => {
-      if (!process.env.ADMIN_PASSWORD || !/^[a-f0-9]{64}$/i.test(process.env.SECRETS_KEY || ''))
+      if (
+        (!process.env.ADMIN_PASSWORD && process.env.WETRACK_IDENTITY_PILOT !== '1') ||
+        !/^[a-f0-9]{64}$/i.test(process.env.SECRETS_KEY || '')
+      )
         throw new Error('WETRACK_ACCESS_ENV_MISSING');
       const credentials = cloudCredentials(),
         key = Buffer.from(process.env.SECRETS_KEY, 'hex'),

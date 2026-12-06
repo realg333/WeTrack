@@ -134,7 +134,9 @@ const paymentName: Record<string, string> = {
 };
 
 export default function App() {
-  const [page, setPage] = useState<Page>(readPage);
+  const [requestedPage, setPage] = useState<Page>(readPage);
+  const [identityPilot, setIdentityPilot] = useState(false);
+  const page = identityPilot ? 'overview' : requestedPage;
   const [project, setProject] = useState(() => localStorage.getItem('wt_project') || 'workspace');
   const [workspaceDialog, setWorkspaceDialog] = useState<'create' | 'manage' | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -167,7 +169,12 @@ export default function App() {
   activeProject.current = project;
   const previousPage = useRef(page);
   useEffect(() => {
-    const expired = () => setAuthenticated(false);
+    const expired = () => {
+      generation.current++;
+      setAuthenticated(false);
+      setProjects([]);
+      setData(null);
+    };
     window.addEventListener('wt:session-expired', expired);
     return () => window.removeEventListener('wt:session-expired', expired);
   }, []);
@@ -200,10 +207,11 @@ export default function App() {
     }
   }, [toast]);
   useEffect(() => {
-    api<{ authenticated: boolean; local: boolean }>('/session')
+    api<{ authenticated: boolean; local: boolean; identityPilot?: boolean }>('/session')
       .then((s) => {
-        setAuthenticated(s.authenticated);
         setLocalMode(s.local);
+        setIdentityPilot(Boolean(s.identityPilot));
+        setAuthenticated(s.authenticated);
       })
       .catch((e) => {
         setError(e.message);
@@ -211,21 +219,37 @@ export default function App() {
       });
   }, []);
   useEffect(() => {
-    if (authenticated)
-      api<Project[]>('/projects')
-        .then((available) => {
+    if (!authenticated) return;
+    let currentSession = true;
+    api<Project[]>('/projects')
+      .then((available) => {
+        if (currentSession) {
           setProjects(available);
           setProject((current) =>
             available.some((p) => p.id === current)
               ? current
-              : available.find((p) => !p.demo)?.id || available[0]?.id || 'workspace',
+              : available.find((p) => !p.demo)?.id || available[0]?.id || '',
           );
-        })
-        .catch((e) => notify(e.message, true));
-  }, [authenticated, notify]);
+          if (identityPilot && !available.length) setLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (currentSession) {
+          notify(e.message, true);
+          if (identityPilot) {
+            setError(e.message);
+            setLoading(false);
+          }
+        }
+      });
+    return () => {
+      currentSession = false;
+    };
+  }, [authenticated, identityPilot, notify]);
+  const canLoad = authenticated && (!identityPilot || projects.some((p) => p.id === project));
   const load = useCallback(
     async (quiet = false) => {
-      if (activeProject.current !== project) return;
+      if (!canLoad || activeProject.current !== project) return;
       const version = ++generation.current;
       if (!quiet) setLoading(true);
       const endDate = new Date(`${localDay()}T12:00:00Z`);
@@ -246,35 +270,38 @@ export default function App() {
           new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
         );
       } catch (e) {
-        if (version === generation.current) setError((e as Error).message);
+        if (version === generation.current) {
+          if (identityPilot) setData(null);
+          setError((e as Error).message);
+        }
       } finally {
         if (version === generation.current) setLoading(false);
       }
     },
-    [period, project, customDates, currency],
+    [canLoad, period, project, customDates, currency, identityPilot],
   );
   useEffect(() => {
-    if (authenticated) {
+    if (canLoad) {
       setData(null);
       void load();
       const timer = setInterval(() => void load(true), 60000);
       return () => clearInterval(timer);
     }
-  }, [authenticated, load]);
+  }, [canLoad, load]);
   useEffect(() => {
-    if (previousPage.current !== page && authenticated) void load(true);
+    if (previousPage.current !== page && canLoad) void load(true);
     previousPage.current = page;
-  }, [page, authenticated, load]);
+  }, [page, canLoad, load]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if (!identityPilot && (e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
         setSearchOpen((v) => !v);
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, []);
+  }, [identityPilot]);
   const changeProject = (value: string) => {
     if (value === '__create__') {
       setWorkspaceDialog('create');
@@ -349,7 +376,17 @@ export default function App() {
       notify((e as Error).message, true);
     }
   };
-  if (authenticated === false) return <Login onLogin={() => setAuthenticated(true)} />;
+  if (authenticated === false)
+    return (
+      <Login
+        individual={identityPilot}
+        onLogin={() => {
+          setError('');
+          setLoading(true);
+          setAuthenticated(true);
+        }}
+      />
+    );
   const currentProject = projects.find((p) => p.id === project);
   return (
     <div className="app-shell">
@@ -385,20 +422,22 @@ export default function App() {
                 {p.demo ? ' (demonstração)' : ''}
               </option>
             ))}
-            <option value="__create__">＋ Criar workspace</option>
-            <option value="__manage__">Gerenciar workspaces</option>
+            {!identityPilot && <option value="__create__">＋ Criar workspace</option>}
+            {!identityPilot && <option value="__manage__">Gerenciar workspaces</option>}
           </select>
         </div>
-        <button
-          className="workspace-create text-button"
-          onClick={() => setWorkspaceDialog('create')}
-        >
-          <Plus size={14} />
-          Novo workspace
-        </button>
+        {!identityPilot && (
+          <button
+            className="workspace-create text-button"
+            onClick={() => setWorkspaceDialog('create')}
+          >
+            <Plus size={14} />
+            Novo workspace
+          </button>
+        )}
         <div className="nav-caption">ANÁLISE E GESTÃO</div>
         <nav aria-label="Navegação principal">
-          {navigation.map((item) => (
+          {(identityPilot ? navigation.slice(0, 1) : navigation).map((item) => (
             <button
               key={item.id}
               aria-label={item.label}
@@ -435,27 +474,46 @@ export default function App() {
             <span>Central de ajuda</span>
             <ArrowUpRight size={14} />
           </button>
-          <button
-            className={`nav-item ${page === 'settings' ? 'active' : ''}`}
-            onClick={() => navigate('settings')}
-          >
-            <Settings2 size={18} />
-            <span>Configurações</span>
-          </button>
-          <div className="user-profile">
-            <div className="user-avatar">WG</div>
-            <div>
-              <strong>Minha conta</strong>
-              <small>{localMode ? 'Workspace local' : 'Administrador'}</small>
-            </div>
+          {identityPilot ? (
             <button
-              className="icon-button"
-              title="Configurações da conta"
-              onClick={() => navigate('settings')}
+              className="nav-item"
+              onClick={async () => {
+                try {
+                  await mutate('/logout', 'POST');
+                  window.dispatchEvent(new Event('wt:session-expired'));
+                } catch (e) {
+                  notify((e as Error).message, true);
+                }
+              }}
             >
-              <Ellipsis size={18} />
+              <LogOut size={18} />
+              <span>Sair da conta</span>
             </button>
-          </div>
+          ) : (
+            <>
+              <button
+                className={`nav-item ${page === 'settings' ? 'active' : ''}`}
+                onClick={() => navigate('settings')}
+              >
+                <Settings2 size={18} />
+                <span>Configurações</span>
+              </button>
+              <div className="user-profile">
+                <div className="user-avatar">WG</div>
+                <div>
+                  <strong>Minha conta</strong>
+                  <small>{localMode ? 'Workspace local' : 'Administrador'}</small>
+                </div>
+                <button
+                  className="icon-button"
+                  title="Configurações da conta"
+                  onClick={() => navigate('settings')}
+                >
+                  <Ellipsis size={18} />
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </aside>
       <div className="main-shell">
@@ -475,11 +533,13 @@ export default function App() {
             <strong>{titles[page]}</strong>
           </div>
           <div className="topbar-actions">
-            <button className="global-search" onClick={() => setSearchOpen(true)}>
-              <Search size={15} />
-              <span>Buscar na WeTrack</span>
-              <kbd>⌘ K</kbd>
-            </button>
+            {!identityPilot && (
+              <button className="global-search" onClick={() => setSearchOpen(true)}>
+                <Search size={15} />
+                <span>Buscar na WeTrack</span>
+                <kbd>⌘ K</kbd>
+              </button>
+            )}
             <span className="topbar-divider" />
             <button
               className="icon-button"
@@ -488,24 +548,28 @@ export default function App() {
             >
               <Sun size={18} />
             </button>
-            <button
-              className="icon-button notification-button"
-              aria-label="Abrir notificações"
-              onClick={() => {
-                setNotificationsOpen((v) => !v);
-                setNotificationsRead(true);
-              }}
-            >
-              <Bell size={18} />
-              {!notificationsRead && <i />}
-            </button>
-            <button
-              className="mini-avatar"
-              aria-label="Minha conta"
-              onClick={() => navigate('settings')}
-            >
-              W
-            </button>
+            {!identityPilot && (
+              <>
+                <button
+                  className="icon-button notification-button"
+                  aria-label="Abrir notificações"
+                  onClick={() => {
+                    setNotificationsOpen((v) => !v);
+                    setNotificationsRead(true);
+                  }}
+                >
+                  <Bell size={18} />
+                  {!notificationsRead && <i />}
+                </button>
+                <button
+                  className="mini-avatar"
+                  aria-label="Minha conta"
+                  onClick={() => navigate('settings')}
+                >
+                  W
+                </button>
+              </>
+            )}
           </div>
         </header>
         <main>
@@ -523,7 +587,7 @@ export default function App() {
               <p>{descriptions[page]}</p>
             </div>
             <div className="page-heading-actions">
-              {page === 'overview' ? (
+              {identityPilot ? null : page === 'overview' ? (
                 <button className="button secondary" onClick={exportReport} disabled={!data}>
                   <ArrowDownToLine size={15} />
                   Exportar relatório
@@ -553,73 +617,76 @@ export default function App() {
                 Você está no modo demonstração.
                 <span className="demo-extra"> Explore os recursos com dados de exemplo.</span>
               </span>
-              <button
-                onClick={() => {
-                  changeProject(projects.find((p) => !p.demo)?.id || 'workspace');
-                  navigate('integrations');
-                }}
-              >
-                Conectar minha operação
-                <ArrowRight size={14} />
-              </button>
-            </div>
-          )}
-          {!['integrations', 'settings', 'notifications'].includes(page) && (
-            <div className="filter-toolbar">
-              <div className="period-tabs" aria-label="Período do relatório">
-                {[
-                  ['today', 'Hoje'],
-                  ['yesterday', 'Ontem'],
-                  ['7', '7 dias'],
-                  ['30', '30 dias'],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    className={period === key ? 'selected' : ''}
-                    onClick={() => setPeriod(key)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="filter-right">
-                <select
-                  className="button secondary"
-                  aria-label="Moeda do relatório"
-                  value={currency}
-                  onChange={(e) => {
-                    const next = e.target.value as 'BRL' | 'USD';
-                    setSelectedSale(null);
-                    setCurrency(next);
-                    localStorage.setItem('wt_currency', next);
+              {!identityPilot && (
+                <button
+                  onClick={() => {
+                    changeProject(projects.find((p) => !p.demo)?.id || 'workspace');
+                    navigate('integrations');
                   }}
                 >
-                  <option value="BRL">BRL · Real (R$)</option>
-                  <option value="USD">USD · Dólar (US$)</option>
-                </select>
-                <button
-                  className={`button date-button ${period === 'custom' ? 'custom-selected' : ''}`}
-                  onClick={() => setCustomOpen(true)}
-                >
-                  <CalendarDays size={15} />
-                  <span>
-                    {data
-                      ? `${data.start.split('-').reverse().slice(0, 2).join('/')} — ${data.end.split('-').reverse().slice(0, 2).join('/')} ${data.end.slice(0, 4)}`
-                      : 'Selecionar período'}
-                  </span>
-                  <ChevronDown size={13} />
+                  Conectar minha operação
+                  <ArrowRight size={14} />
                 </button>
-                <button
-                  className="icon-button refresh-button"
-                  aria-label="Atualizar dados"
-                  onClick={() => void load()}
-                  disabled={loading}
-                >
-                  <RefreshCw size={16} className={loading ? 'spin' : ''} />
-                </button>
-              </div>
+              )}
             </div>
           )}
+          {(!identityPilot || canLoad) &&
+            !['integrations', 'settings', 'notifications'].includes(page) && (
+              <div className="filter-toolbar">
+                <div className="period-tabs" aria-label="Período do relatório">
+                  {[
+                    ['today', 'Hoje'],
+                    ['yesterday', 'Ontem'],
+                    ['7', '7 dias'],
+                    ['30', '30 dias'],
+                  ].map(([key, label]) => (
+                    <button
+                      key={key}
+                      className={period === key ? 'selected' : ''}
+                      onClick={() => setPeriod(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="filter-right">
+                  <select
+                    className="button secondary"
+                    aria-label="Moeda do relatório"
+                    value={currency}
+                    onChange={(e) => {
+                      const next = e.target.value as 'BRL' | 'USD';
+                      setSelectedSale(null);
+                      setCurrency(next);
+                      localStorage.setItem('wt_currency', next);
+                    }}
+                  >
+                    <option value="BRL">BRL · Real (R$)</option>
+                    <option value="USD">USD · Dólar (US$)</option>
+                  </select>
+                  <button
+                    className={`button date-button ${period === 'custom' ? 'custom-selected' : ''}`}
+                    onClick={() => setCustomOpen(true)}
+                  >
+                    <CalendarDays size={15} />
+                    <span>
+                      {data
+                        ? `${data.start.split('-').reverse().slice(0, 2).join('/')} — ${data.end.split('-').reverse().slice(0, 2).join('/')} ${data.end.slice(0, 4)}`
+                        : 'Selecionar período'}
+                    </span>
+                    <ChevronDown size={13} />
+                  </button>
+                  <button
+                    className="icon-button refresh-button"
+                    aria-label="Atualizar dados"
+                    onClick={() => void load()}
+                    disabled={loading}
+                  >
+                    <RefreshCw size={16} className={loading ? 'spin' : ''} />
+                  </button>
+                </div>
+              </div>
+            )}
           {error && (
             <div className="error-panel">
               <Activity size={19} />
@@ -632,7 +699,12 @@ export default function App() {
               </button>
             </div>
           )}
-          {!data && !error && (
+          {identityPilot && authenticated && !loading && !projects.length && !error && (
+            <div className="error-panel">
+              <p>Sua conta ainda não tem acesso a um workspace.</p>
+            </div>
+          )}
+          {!data && !error && (!identityPilot || loading) && (
             <div className="loading-page">
               <Spinner />
               <p>Conectando os pontos da sua operação…</p>
@@ -641,6 +713,7 @@ export default function App() {
           {data && (
             <div className="page-content" key={`${project}:${page}`}>
               {page === 'overview' &&
+                !identityPilot &&
                 !currentProject?.demo &&
                 !data.campaigns.length &&
                 !data.sales.length &&
@@ -665,7 +738,7 @@ export default function App() {
                   <MetricCards
                     metrics={data.metrics}
                     currency={data.currency}
-                    onConfigureFees={() => setFeesOpen(true)}
+                    onConfigureFees={identityPilot ? undefined : () => setFeesOpen(true)}
                   />
                   <ConsolidatedReport key={project} project={project} start={data.start} end={data.end} />
                   <div className="secondary-metrics">
@@ -792,15 +865,17 @@ export default function App() {
                           </h2>
                           <p>Conversões que movimentam sua operação</p>
                         </div>
-                        <button className="text-button" onClick={() => navigate('sales')}>
-                          Ver todas
-                          <ArrowRight size={14} />
-                        </button>
+                        {!identityPilot && (
+                          <button className="text-button" onClick={() => navigate('sales')}>
+                            Ver todas
+                            <ArrowRight size={14} />
+                          </button>
+                        )}
                       </div>
                       <SalesTable
                         sales={data.sales.slice(0, 5)}
                         compact
-                        onSelect={setSelectedSale}
+                        onSelect={identityPilot ? undefined : setSelectedSale}
                       />
                     </section>
                     <section className="panel operation-panel">
@@ -837,23 +912,27 @@ export default function App() {
                         </span>
                         <strong>{number(data.metrics.pending)}</strong>
                       </div>
-                      <div className="health-divider" />
-                      <div className="integration-nudge">
-                        <span className="nudge-icon">
-                          <Link2 size={18} />
-                        </span>
-                        <div>
-                          <strong>Conecte mais possibilidades</strong>
-                          <p>Centralize suas fontes de dados.</p>
-                        </div>
-                      </div>
-                      <button
-                        className="button secondary full-width"
-                        onClick={() => navigate('integrations')}
-                      >
-                        Gerenciar integrações
-                        <ArrowUpRight size={14} />
-                      </button>
+                      {!identityPilot && (
+                        <>
+                          <div className="health-divider" />
+                          <div className="integration-nudge">
+                            <span className="nudge-icon">
+                              <Link2 size={18} />
+                            </span>
+                            <div>
+                              <strong>Conecte mais possibilidades</strong>
+                              <p>Centralize suas fontes de dados.</p>
+                            </div>
+                          </div>
+                          <button
+                            className="button secondary full-width"
+                            onClick={() => navigate('integrations')}
+                          >
+                            Gerenciar integrações
+                            <ArrowUpRight size={14} />
+                          </button>
+                        </>
+                      )}
                     </section>
                   </div>
                 </>
@@ -1284,7 +1363,7 @@ function SalesTable({
   compact = false,
 }: {
   sales: Sale[];
-  onSelect: (s: Sale) => void;
+  onSelect?: (s: Sale) => void;
   compact?: boolean;
 }) {
   return sales.length ? (
@@ -1301,12 +1380,12 @@ function SalesTable({
               Data
               <ChevronDown size={11} />
             </th>
-            <th />
+            {onSelect && <th />}
           </tr>
         </thead>
         <tbody>
           {sales.map((s, i) => (
-            <tr key={s.id} onClick={() => onSelect(s)}>
+            <tr key={s.id} onClick={onSelect && (() => onSelect(s))}>
               <td>
                 <div className="product-cell">
                   <span className={`product-icon product-${i % 3}`}>
@@ -1344,21 +1423,23 @@ function SalesTable({
                 <Badge tone={statusTone[s.status]}>{statusLabel[s.status]}</Badge>
               </td>
               <td className="date-cell">{dateTime(s.created_at)}</td>
-              <td>
-                <button
-                  className="icon-button"
-                  aria-label={`Ver pedido ${s.external_id}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelect(s);
-                  }}
-                >
-                  <ArrowUpRight size={15} />
-                  {!compact && !s.campaign_id && (
-                    <span className="sale-assign-label">Atribuir</span>
-                  )}
-                </button>
-              </td>
+              {onSelect && (
+                <td>
+                  <button
+                    className="icon-button"
+                    aria-label={`Ver pedido ${s.external_id}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelect(s);
+                    }}
+                  >
+                    <ArrowUpRight size={15} />
+                    {!compact && !s.campaign_id && (
+                      <span className="sale-assign-label">Atribuir</span>
+                    )}
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -1717,7 +1798,7 @@ function SettingsPage({
     </div>
   );
 }
-function Login({ onLogin }: { onLogin: () => void }) {
+function Login({ individual, onLogin }: { individual: boolean; onLogin: () => void }) {
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   return (
@@ -1731,9 +1812,14 @@ function Login({ onLogin }: { onLogin: () => void }) {
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
-            const password = new FormData(e.currentTarget).get('password');
+            const form = new FormData(e.currentTarget);
+            const password = form.get('password');
             try {
-              await mutate('/login', 'POST', { password });
+              await mutate(
+                '/login',
+                'POST',
+                individual ? { email: form.get('email'), password } : { password },
+              );
               onLogin();
             } catch (e) {
               setError((e as Error).message);
@@ -1742,8 +1828,14 @@ function Login({ onLogin }: { onLogin: () => void }) {
             }
           }}
         >
+          {individual && (
+            <label>
+              E-mail
+              <input type="email" name="email" autoComplete="username" maxLength={254} required />
+            </label>
+          )}
           <label>
-            Senha de administrador
+            {individual ? 'Senha' : 'Senha de administrador'}
             <input type="password" name="password" autoComplete="current-password" required />
           </label>
           {error && (
