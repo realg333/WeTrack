@@ -75,6 +75,46 @@ export function createMetaService(db, key, transport = fetch) {
     }
     throw new Error('O relatório ultrapassou o limite de páginas. Reduza o intervalo.');
   }
+  async function authorizedPages(projectId, fields) {
+    const connection = db
+      .prepare('SELECT token_cipher FROM meta_connections WHERE project_id=?')
+      .get(projectId);
+    if (!connection)
+      throw Object.assign(new Error('Conecte o Facebook neste workspace.'), { status: 409 });
+    return list('me/accounts', decrypt(connection.token_cipher, key), { fields, limit: 50 });
+  }
+  async function pagesFor(projectId) {
+    const pages = await authorizedPages(projectId, 'id,name');
+    return pages
+      .filter((page) => /^\d+$/.test(page.id) && typeof page.name === 'string')
+      .map(({ id, name }) => ({ id: String(id), name }));
+  }
+  async function publishedPagePosts(projectId, pageId) {
+    const pages = await authorizedPages(projectId, 'id,access_token');
+    const page = pages.find((item) => String(item.id) === pageId && item.access_token);
+    if (!page)
+      throw Object.assign(new Error('Página indisponível nesta conexão Meta.'), { status: 404 });
+    const result = await graph(`${pageId}/published_posts`, page.access_token, {
+      fields: 'id,message,created_time,permalink_url,shares',
+      limit: 10,
+    });
+    if (!Array.isArray(result.data))
+      throw Object.assign(new Error('Resposta inesperada da Meta.'), { status: 502 });
+    return result.data.slice(0, 10).map((post) => {
+      const link = URL.canParse(post.permalink_url) ? new URL(post.permalink_url) : null;
+      return {
+        id: String(post.id),
+        message: typeof post.message === 'string' ? post.message.slice(0, 400) : '',
+        created_at: Number.isFinite(Date.parse(post.created_time)) ? post.created_time : null,
+        permalink:
+          link?.protocol === 'https:' &&
+          (link.hostname === 'facebook.com' || link.hostname.endsWith('.facebook.com'))
+            ? link.href
+            : null,
+        shares: Number.isSafeInteger(post.shares?.count) ? post.shares.count : null,
+      };
+    });
+  }
   function accountsFor(projectId) {
     const connection = db
       .prepare('SELECT accounts FROM meta_connections WHERE project_id=?')
@@ -596,6 +636,8 @@ export function createMetaService(db, key, transport = fetch) {
     management: createMetaManagement(db, graph, accountsFor, (cipher) => decrypt(cipher, key)),
     connect,
     accountsFor,
+    pagesFor,
+    publishedPagePosts,
     selectAccount,
     sync,
     configurePixel,

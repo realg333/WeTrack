@@ -41,16 +41,13 @@ Legendas sugeridas:
 
 Não use apenas o botão de ativar/pausar uma campanha local da WeTrack como prova de escrita na Meta. Demonstre uma alteração confirmada pela API na entidade Meta. Se a configuração da conta impedir a escrita, resolva esse acesso antes da gravação.
 
-## pages_show_list e pages_read_engagement — pendência funcional
+## Vídeo 3 — Pages e publicações
 
-No código analisado, o OAuth padrão pede ads_read e ads_management. Não foi encontrado um fluxo de produto que liste Páginas do Facebook e leia os dados de engajamento dessas Páginas. Uma configuração externa de Business Login pode conceder outros escopos, mas isso não demonstra uso pelo produto.
+O App Review exigiu `pages_read_engagement` no pedido de `ads_management`. Para validar o fluxo, adicione `pages_show_list` e `pages_read_engagement` à configuração existente do Facebook Login para Empresas. Use um perfil com papel no app e acesso a uma Página de teste com publicações. Reconecte o perfil para que o novo consentimento inclua as duas permissões.
 
-Não existe um vídeo honesto do fluxo completo dessas duas permissões com a funcionalidade atual. Se o produto não precisa delas, remova essas solicitações do reenvio. Se precisa, implemente primeiro o caso de uso real de Páginas e então grave:
-
-- pages_show_list: login completo → consentimento correspondente → lista das Páginas administradas retornada pela Meta → seleção de uma Página no produto → resultado útil dessa seleção.
-- pages_read_engagement: login completo → consentimento correspondente → Página selecionada → leitura e exibição dos dados permitidos realmente utilizados pelo produto → explicação de como esses dados apoiam o caso de uso descrito.
-
-Não peça permissões adicionais apenas para o vídeo. As observações do envio devem descrever precisamente a funcionalidade demonstrada.
+1. Em inglês, mostre o login no WeTrack, abra **Integrations → Meta Ads** e grave o consentimento na Meta.
+2. De volta ao WeTrack, abra **Facebook Pages → Load Pages**. Mostre a lista retornada e escolha a Página de teste. Esse é o uso de `pages_show_list` em `/me/accounts`.
+3. Mostre as publicações da Página selecionada, a data, a contagem de compartilhamentos quando disponível e **View on Facebook**. Esse é o uso de `pages_read_engagement` em `/{page-id}/published_posts`. A lista ajuda a identificar conteúdo publicado que vale considerar para divulgação na mesma área em que o anunciante acompanha seus anúncios.
 
 ## Observações para o formulário
 

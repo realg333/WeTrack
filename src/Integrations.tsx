@@ -22,6 +22,7 @@ import { api, dateTime, mutate, number } from './lib';
 import { Badge, Empty, Modal, SearchBox, Spinner, Toggle } from './components';
 import type { Integrations, Pixel, Toast, PlatformConnectionData } from './types';
 import PlatformConnection from './PlatformConnection';
+import MetaPages from './MetaPages';
 import TrackingCenter from './TrackingCenter';
 import { platformGuides, type Provider } from './platform-guides';
 
@@ -540,6 +541,7 @@ export default function IntegrationsPage({
             relatórios separados, sem conversão ou soma entre moedas. A gestão de campanhas,
             conjuntos e anúncios exige ads_management e acesso suficiente à conta na Meta.
           </div>
+          {data.meta.connected && <MetaPages key={project} project={project} />}
         </>
       )}
       {tab === 'Pixel de rastreio' && (

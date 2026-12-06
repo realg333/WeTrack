@@ -119,8 +119,8 @@ export function createApp(db, options = {}) {
     admin: (req) =>
       Boolean(
         !pilot &&
-          password &&
-          sessionValid(req.headers.cookie?.match(/(?:^|;\s*)wt_session=([^;]+)/)?.[1]),
+        password &&
+        sessionValid(req.headers.cookie?.match(/(?:^|;\s*)wt_session=([^;]+)/)?.[1]),
       ),
   });
   registerBillingPilot(app, db, options.billing);
@@ -603,6 +603,18 @@ export function createApp(db, options = {}) {
     const data = z.object({ project_id: z.string(), enabled: z.boolean() }).parse(req.body);
     project(data.project_id);
     res.json({ accounts: meta.selectAccount(data.project_id, req.params.id, data.enabled) });
+  });
+  app.get('/api/meta/pages', async (req, res) => {
+    const p = project(z.string().min(1).parse(req.query.project));
+    res.json({ pages: await meta.pagesFor(p.id) });
+  });
+  app.get('/api/meta/pages/:id/posts', async (req, res) => {
+    const p = project(z.string().min(1).parse(req.query.project));
+    const pageId = z
+      .string()
+      .regex(/^\d{1,32}$/)
+      .parse(req.params.id);
+    res.json({ posts: await meta.publishedPagePosts(p.id, pageId) });
   });
   app.post('/api/meta/oauth/links', (req, res) => {
     const data = z.object({ project_id: z.string() }).parse(req.body);
