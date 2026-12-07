@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -366,11 +366,19 @@ export function RevenueChart({
   data,
   display,
   currency = 'BRL',
+  labels = {
+    chart: 'Gráfico diário de faturamento e investimento',
+    revenue: 'Faturamento',
+    profit: 'Lucro',
+    spend: 'Investimento',
+  },
 }: {
   data: Dashboard['daily'];
   display: 'revenue' | 'profit';
   currency?: string;
+  labels?: { chart: string; revenue: string; profit: string; spend: string };
 }) {
+  const areaId = useId();
   const [w, h, pad] = [1000, 224, 25];
   const values = data.map((d) => (display === 'profit' ? d.profit : d.revenue));
   const max = Math.max(100, ...values, ...data.map((d) => d.spend)) * 1.15;
@@ -394,10 +402,10 @@ export function RevenueChart({
           viewBox={`0 0 ${w} ${h}`}
           preserveAspectRatio="none"
           role="img"
-          aria-label="Gráfico diário de faturamento e investimento"
+          aria-label={labels.chart}
         >
           <defs>
-            <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={areaId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#4c87ff" stopOpacity=".27" />
               <stop offset="100%" stopColor="#4c87ff" stopOpacity="0" />
             </linearGradient>
@@ -416,7 +424,7 @@ export function RevenueChart({
             <>
               <polygon
                 points={`${pad},${baseline} ${points} ${x(data.length - 1)},${baseline}`}
-                fill="url(#area)"
+                fill={`url(#${areaId})`}
               />
               <polyline points={spendPoints} className="spend-line" />
               <polyline points={points} className="revenue-line" />
@@ -425,9 +433,8 @@ export function RevenueChart({
                   <circle cx={x(i)} cy={y(values[i])} r="4" fill="#6c9bff" />
                   <rect x={x(i) - 10} y="0" width="20" height={h} fill="transparent">
                     <title>
-                      {d.day.split('-').reverse().join('/')}:{' '}
-                      {display === 'profit' ? 'Lucro' : 'Faturamento'} {brl(values[i], currency)} ·
-                      Investimento {brl(d.spend, currency)}
+                      {d.day.split('-').reverse().join('/')}: {labels[display]}{' '}
+                      {brl(values[i], currency)} · {labels.spend} {brl(d.spend, currency)}
                     </title>
                   </rect>
                 </g>

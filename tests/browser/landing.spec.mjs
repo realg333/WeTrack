@@ -63,6 +63,40 @@ test('newly translated landing pages localize the dashboard and access form', as
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 });
 
+test('the dashboard demo opens campaigns, ad sets and sales on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await page.goto('/?lang=pt-BR');
+  const demo = page.locator('#demo');
+  const navigation = demo.getByRole('navigation');
+  await demo.getByRole('button', { name: 'Lucro', exact: true }).click();
+  await expect(demo.getByRole('button', { name: 'Lucro', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await navigation.getByRole('button', { name: 'Campanhas', exact: true }).click();
+  await expect(navigation.getByRole('button', { name: 'Campanhas' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await demo.getByRole('searchbox').fill('Retargeting');
+  await expect(demo.getByRole('button', { name: 'Prospecção' })).toHaveCount(0);
+  const campaign = demo.getByRole('button', { name: 'Retargeting' });
+  await campaign.click();
+  await expect(campaign).toHaveAttribute('aria-expanded', 'true');
+  await expect(demo.getByRole('table', { name: 'Conjuntos de anúncios' })).toBeVisible();
+  await navigation.getByRole('button', { name: 'Vendas', exact: true }).click();
+  await demo.getByRole('combobox', { name: 'Status' }).selectOption('chargeback');
+  await expect(demo.getByRole('button', { name: 'WT-1048' })).toHaveCount(0);
+  const sale = demo.getByRole('button', { name: 'WT-1045' });
+  await sale.click();
+  await expect(sale).toHaveAttribute('aria-expanded', 'true');
+  await expect(demo.getByText('Retargeting', { exact: true })).toBeVisible();
+  await navigation.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await expect(demo.locator('.lp-metrics dd')).toHaveCount(8);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await expect(page).toHaveURL(/\?lang=pt-BR$/);
+});
+
 for (const width of [390, 1440]) {
   test(`landing fits ${width}px and links to the access request`, async ({ page }) => {
     await page.setViewportSize({ width, height: 960 });

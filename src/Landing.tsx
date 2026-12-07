@@ -4,18 +4,16 @@ import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
-  CalendarDays,
   Check,
   Globe2,
-  LayoutDashboard,
   MousePointer2,
   Plus,
-  ShoppingBag,
   Webhook,
 } from 'lucide-react';
+import DashboardPreview from './DashboardPreview';
 import LanguagePicker from './LanguagePicker';
 import { language, locale } from './i18n';
-import { decimal, formatCurrency, number, percent } from './lib';
+import { formatCurrency, number } from './lib';
 import { landingT as t } from './landing-messages';
 import './landing.css';
 
@@ -30,28 +28,6 @@ const legalPath = brazil || import.meta.env.DEV ? '' : '/legal/' + legalLanguage
 const currency = brazil ? 'BRL' : 'USD';
 const money = (amount: number) => formatCurrency(amount, currency, locale);
 const periods = ['offer.month', 'offer.year'] as const;
-const campaigns = {
-  'preview.prospect': {
-    revenue: [610, 810, 950, 790, 1160, 1630, 1680],
-    spend: [300, 340, 370, 345, 460, 620, 760],
-    orders: 286,
-    chargebacks: 4,
-    chargebackAmount: 168,
-  },
-  'preview.retarget': {
-    revenue: [370, 400, 520, 470, 660, 840, 950],
-    spend: [70, 90, 130, 105, 160, 190, 220],
-    orders: 142,
-    chargebacks: 1,
-    chargebackAmount: 39,
-  },
-} as const;
-const campaignFilters = ['preview.all', 'preview.prospect', 'preview.retarget'] as const;
-const chartDates = Array.from({ length: 7 }, (_, day) =>
-  new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
-    Date.UTC(2026, 10, 30 + day),
-  ),
-);
 const countryNames = new Intl.DisplayNames([locale], { type: 'region' });
 const countries = [
   'AU',
@@ -91,116 +67,6 @@ function Brand() {
         <i />
       </span>
     </a>
-  );
-}
-
-function DashboardPreview() {
-  const [campaign, setCampaign] = useState<(typeof campaignFilters)[number]>('preview.all');
-  const selected = campaign === 'preview.all' ? Object.values(campaigns) : [campaigns[campaign]];
-  const revenue = chartDates.map((_, day) =>
-    selected.reduce((sum, row) => sum + row.revenue[day], 0),
-  );
-  const spend = chartDates.map((_, day) => selected.reduce((sum, row) => sum + row.spend[day], 0));
-  const totalRevenue = revenue.reduce((sum, amount) => sum + amount, 0);
-  const totalSpend = spend.reduce((sum, amount) => sum + amount, 0);
-  const profit = totalRevenue - totalSpend;
-  const orders = selected.reduce((sum, row) => sum + row.orders, 0);
-  const chargebacks = selected.reduce((sum, row) => sum + row.chargebacks, 0);
-  const chargebackAmount = selected.reduce((sum, row) => sum + row.chargebackAmount, 0);
-  const largest = Math.max(...revenue, ...spend);
-  const metrics = [
-    [t('metric.revenue'), money(totalRevenue)],
-    [t('metric.spend'), money(totalSpend)],
-    [t('metric.profit'), money(profit)],
-    ['ROAS', `${decimal(totalRevenue / totalSpend)}×`],
-    ['ROI', percent((profit / totalSpend) * 100)],
-    [t('metric.chargebacks'), number(chargebacks)],
-    [t('metric.chargebackRate'), percent((chargebacks / orders) * 100, 2)],
-    [t('metric.chargebackAmount'), money(chargebackAmount)],
-  ];
-  return (
-    <section className="lp-demo" id="demo" aria-labelledby="lp-demo-title">
-      <header className="lp-demo-top">
-        <span className="lp-demo-brand">
-          <img src="/favicon.svg" width="24" height="24" alt="" />
-          WeTrack
-        </span>
-        <span className="lp-sample">
-          <i />
-          {t('preview.sample')}
-        </span>
-      </header>
-      <div className="lp-demo-layout">
-        <div className="lp-demo-sidebar" aria-hidden="true">
-          <span>
-            <LayoutDashboard size={15} /> {t('preview.title')}
-          </span>
-          <span>
-            <BarChart3 size={15} /> {t('preview.campaigns')}
-          </span>
-          <span>
-            <ShoppingBag size={15} /> {t('preview.sales')}
-          </span>
-        </div>
-        <div className="lp-demo-body">
-          <div className="lp-demo-heading">
-            <h2 id="lp-demo-title">{t('preview.title')}</h2>
-            <div className="lp-demo-controls">
-              <span>
-                <CalendarDays size={14} aria-hidden="true" /> {t('preview.period')}
-              </span>
-              <label className="lp-filter">
-                <select
-                  aria-label={t('preview.campaigns')}
-                  value={campaign}
-                  onChange={(event) =>
-                    setCampaign(event.target.value as (typeof campaignFilters)[number])
-                  }
-                >
-                  {campaignFilters.map((key) => (
-                    <option value={key} key={key}>
-                      {t(key)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </div>
-          <dl className="lp-metrics" aria-live="polite">
-            {metrics.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <figure className="lp-chart">
-            <figcaption>
-              <strong>{t('preview.chart')}</strong>
-              <span>
-                <i />
-                {t('metric.revenue')}
-              </span>
-              <span>
-                <i />
-                {t('metric.spend')}
-              </span>
-            </figcaption>
-            <div className="lp-chart-body" aria-hidden="true">
-              {revenue.map((amount, day) => (
-                <div key={day} className="lp-chart-day">
-                  <div className="lp-chart-bars">
-                    <i style={{ height: `${(amount / largest) * 100}%` }} />
-                    <i style={{ height: `${(spend[day] / largest) * 100}%` }} />
-                  </div>
-                  <small>{chartDates[day]}</small>
-                </div>
-              ))}
-            </div>
-          </figure>
-        </div>
-      </div>
-    </section>
   );
 }
 
