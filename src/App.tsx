@@ -52,6 +52,7 @@ import {
   MetricCards,
   Modal,
   Pagination,
+  ReturnAndChargebacks,
   RevenueChart,
   SearchBox,
   Spinner,
@@ -338,6 +339,10 @@ export default function App() {
         ['Investimento', data.metrics.spend],
         ['Lucro sobre mídia', data.metrics.profit],
         ['ROAS', data.metrics.roas],
+        ['ROI (%)', data.metrics.roi ?? ''],
+        ['Chargebacks', data.metrics.chargebacks],
+        ['Taxa de chargeback (%)', data.metrics.chargeback_rate ?? ''],
+        ['Valor em chargeback', data.metrics.chargeback_amount],
         ['Vendas aprovadas', data.metrics.sales],
         ['CPA', data.metrics.cpa],
         ['Visitantes', data.metrics.visits],
@@ -575,16 +580,13 @@ export default function App() {
         <main>
           <div className="page-heading">
             <div>
-              <div className="eyebrow">
-                {page === 'overview'
-                  ? 'CADA CLIQUE, UMA DECISÃO MELHOR'
-                  : 'WORKSPACE / ' + titles[page].toLocaleUpperCase('pt-BR')}
-              </div>
-              <h1>
-                {page === 'overview' ? 'Sua operação em foco.' : titles[page]}
-                {page === 'overview' && <span className="heading-dot">.</span>}
-              </h1>
-              <p>{descriptions[page]}</p>
+              {page !== 'overview' && (
+                <div className="eyebrow">
+                  {'WORKSPACE / ' + titles[page].toLocaleUpperCase('pt-BR')}
+                </div>
+              )}
+              <h1>{page === 'overview' ? landingT('preview.title') : titles[page]}</h1>
+              {page !== 'overview' && <p>{descriptions[page]}</p>}
             </div>
             <div className="page-heading-actions">
               {identityPilot ? null : page === 'overview' ? (
@@ -740,6 +742,7 @@ export default function App() {
                     currency={data.currency}
                     onConfigureFees={identityPilot ? undefined : () => setFeesOpen(true)}
                   />
+                  <ReturnAndChargebacks metrics={data.metrics} currency={data.currency} />
                   <ConsolidatedReport key={project} project={project} start={data.start} end={data.end} />
                   <div className="secondary-metrics">
                     {[

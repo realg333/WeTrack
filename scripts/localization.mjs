@@ -114,7 +114,7 @@ export default function localization() {
     transform(code, id) {
       if (
         !/[\\/]src[\\/].*\.(tsx|ts)$/.test(id) ||
-      /[\\/](i18n|LanguagePicker|Landing|landing-messages|BillingPilot|ConsolidatedReport|main)\./.test(id)
+        /[\\/](i18n|LanguagePicker|Landing|landing-messages(?:-extra)?|BillingPilot|ConsolidatedReport|main)\./.test(id)
       )
         return;
       return { code: collectAndTransform(code, id, () => {}), map: null };
@@ -124,7 +124,7 @@ export default function localization() {
 if (process.argv.includes('--extract')) {
   const catalog = new Set();
   for (const name of fs.readdirSync('src'))
-    if (/\.(tsx|ts)$/.test(name) && !/^(i18n|LanguagePicker)\./.test(name))
+    if (/\.(tsx|ts)$/.test(name) && !/^(i18n|LanguagePicker|landing-messages-extra)\./.test(name))
       collectAndTransform(fs.readFileSync(`src/${name}`, 'utf8'), name, (s) => catalog.add(s));
   for (const name of ['privacy.html', 'terms.html', 'data-deletion.html']) {
     const html = fs.readFileSync('public/' + name, 'utf8');

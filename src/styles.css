@@ -953,6 +953,17 @@ kbd {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.return-metrics {
+  margin: 0;
+}
+.return-metrics .metric-value {
+  margin-inline: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.return-metrics .metric-label {
+  flex-wrap: wrap;
+}
 .metric-fees-button {
   display: inline-flex;
   align-items: center;

@@ -1,4 +1,5 @@
 import { language } from './i18n';
+import { additionalLandingMessages, additionalLandingLocales } from './landing-messages-extra';
 
 // Columns follow the order of the locale list below.
 const locales = ['en', 'pt-BR', 'es', 'pl-PL', 'uk-UA', 'ru-RU', 'vi-VN'];
@@ -350,14 +351,24 @@ const messages = {
     'Kết nối chi tiêu quảng cáo, lượt truy cập và đơn hàng đã duyệt trong một bảng điều khiển. Xem chiến dịch nào đáng mở rộng và ở đâu nên cắt chi phí.',
   ],
   'preview.title': [
-    'Campaign overview',
-    'Visão de campanhas',
-    'Vista de campañas',
-    'Przegląd kampanii',
-    'Огляд кампаній',
-    'Обзор кампаний',
-    'Tổng quan chiến dịch',
+    'Overview',
+    'Visão geral',
+    'Resumen',
+    'Przegląd',
+    'Огляд',
+    'Обзор',
+    'Tổng quan',
   ],
+  'preview.campaigns': [
+    'Campaigns',
+    'Campanhas',
+    'Campañas',
+    'Kampanie',
+    'Кампанії',
+    'Кампании',
+    'Chiến dịch',
+  ],
+  'preview.sales': ['Sales', 'Vendas', 'Ventas', 'Sprzedaż', 'Продажі', 'Продажи', 'Doanh số'],
   'preview.sample': [
     'Demo data',
     'Dados de demonstração',
@@ -405,22 +416,59 @@ const messages = {
   ],
   'metric.revenue': ['Revenue', 'Receita', 'Ingresos', 'Przychód', 'Дохід', 'Выручка', 'Doanh thu'],
   'metric.spend': [
-    'Ad Spend',
-    'Ad Spend',
-    'Ad Spend',
-    'Ad Spend',
-    'Ad Spend',
-    'Ad Spend',
-    'Ad Spend',
+    'Ad spend',
+    'Investimento em mídia',
+    'Gasto publicitario',
+    'Wydatki na reklamy',
+    'Витрати на рекламу',
+    'Расходы на рекламу',
+    'Chi tiêu quảng cáo',
   ],
-  'metric.profit': [
-    'Profit after ad spend',
-    'Lucro após mídia',
-    'Beneficio tras publicidad',
-    'Zysk po kosztach reklam',
-    'Прибуток після витрат на рекламу',
-    'Прибыль после расходов на рекламу',
-    'Lợi nhuận sau quảng cáo',
+  'metric.profit': ['Profit', 'Lucro', 'Beneficio', 'Zysk', 'Прибуток', 'Прибыль', 'Lợi nhuận'],
+  'metric.chargebacks': [
+    'Chargebacks',
+    'Chargebacks',
+    'Contracargos',
+    'Obciążenia zwrotne',
+    'Чарджбеки',
+    'Чарджбэки',
+    'Bồi hoàn',
+  ],
+  'metric.chargebackRate': [
+    'Chargeback rate',
+    'Taxa de chargeback',
+    'Tasa de contracargos',
+    'Odsetek obciążeń zwrotnych',
+    'Частка чарджбеків',
+    'Доля чарджбэков',
+    'Tỷ lệ bồi hoàn',
+  ],
+  'metric.chargebackAmount': [
+    'Chargeback amount',
+    'Valor em chargeback',
+    'Importe de contracargos',
+    'Kwota obciążeń zwrotnych',
+    'Сума чарджбеків',
+    'Сумма чарджбэков',
+    'Số tiền bồi hoàn',
+  ],
+  'metric.roiTip': [
+    'Profit divided by ad spend, expressed as a percentage.',
+    'Lucro dividido pelo investimento em mídia, em porcentagem.',
+    'Beneficio dividido por el gasto publicitario, expresado en porcentaje.',
+    'Zysk podzielony przez wydatki na reklamy, wyrażony w procentach.',
+    'Прибуток, поділений на витрати на рекламу, у відсотках.',
+    'Прибыль, делённая на расходы на рекламу, в процентах.',
+    'Lợi nhuận chia cho chi tiêu quảng cáo, tính theo phần trăm.',
+  ],
+  'metric.rateTip': [
+    'Orders with chargebacks divided by all orders in the period.',
+    'Pedidos com chargeback divididos por todos os pedidos do período.',
+    'Pedidos con contracargos divididos por todos los pedidos del periodo.',
+    'Zamówienia z obciążeniem zwrotnym podzielone przez wszystkie zamówienia z okresu.',
+    'Замовлення з чарджбеком, поділені на всі замовлення за період.',
+    'Заказы с чарджбэком, делённые на все заказы за период.',
+    'Đơn bị bồi hoàn chia cho tổng số đơn trong kỳ.',
   ],
   'preview.chart': [
     'Daily revenue and ad spend',
@@ -679,8 +727,8 @@ const messages = {
 
 export function landingT(key: keyof typeof messages, ...values: string[]) {
   const index = locales.indexOf(language.startsWith('es-') ? 'es' : language);
-  return messages[key][Math.max(0, index)].replace(
-    /\{(\d+)\}/g,
-    (_, slot) => values[Number(slot)] ?? '',
-  );
+  const extraIndex = additionalLandingLocales.indexOf(language);
+  const localized =
+    additionalLandingMessages[key]?.[extraIndex] ?? messages[key][Math.max(0, index)];
+  return localized.replace(/\{(\d+)\}/g, (_, slot) => values[Number(slot)] ?? '');
 }

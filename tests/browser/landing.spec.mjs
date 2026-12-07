@@ -26,9 +26,12 @@ test('campaign demo updates its totals and the localized application form submit
   await page.goto('/?lang=pl-PL');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Sprawdź, które kampanie');
   const demo = page.locator('#demo');
+  const chargebackRate = demo.locator('dl > div').filter({ hasText: 'Odsetek obciążeń zwrotnych' });
+  await expect(chargebackRate.locator('dd')).toHaveText(/1,17\s*%/);
   const original = await demo.locator('.lp-metrics dd').first().textContent();
   await demo.getByRole('combobox').selectOption('preview.retarget');
   await expect(demo.locator('.lp-metrics dd').first()).not.toHaveText(original);
+  await expect(chargebackRate.locator('dd')).toHaveText(/0,7\s*%/);
   const form = page.locator('#acesso');
   await form
     .getByRole('textbox', { name: 'Służbowy adres e-mail' })
@@ -37,6 +40,27 @@ test('campaign demo updates its totals and the localized application form submit
   await form.getByRole('combobox').selectOption('PL');
   await form.getByRole('button', { name: 'Poproś o dostęp' }).click();
   await expect(form.getByRole('status')).toContainText('Otrzymaliśmy zgłoszenie.');
+});
+
+test('newly translated landing pages localize the dashboard and access form', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  for (const [lang, rate, request] of [
+    ['fr', 'Taux de rétrofacturation', 'Demander un accès'],
+    ['de', 'Rückbuchungsquote', 'Zugang anfragen'],
+    ['zh-CN', '拒付率', '申请访问'],
+    ['ja', 'チャージバック率', '利用を申し込む'],
+    ['hi', 'चार्जबैक दर', 'ऐक्सेस का अनुरोध करें'],
+    ['ar', 'معدل رد المبالغ', 'اطلب الوصول'],
+  ]) {
+    await page.goto(`/?lang=${lang}`);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('#demo').getByText(rate, { exact: true })).toBeVisible();
+    await expect(page.locator('#acesso').getByRole('button', { name: request })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  }
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 });
 
 for (const width of [390, 1440]) {

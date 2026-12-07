@@ -11,7 +11,8 @@ import {
   Settings2,
   X,
 } from 'lucide-react';
-import { brl, decimal, number } from './lib';
+import { brl, decimal, number, percent } from './lib';
+import { landingT } from './landing-messages';
 import type { Dashboard, Metrics } from './types';
 
 export function Brand({ small = false }: { small?: boolean }) {
@@ -330,6 +331,35 @@ export function MetricCards({
         </article>
       ))}
     </div>
+  );
+}
+export function ReturnAndChargebacks({
+  metrics,
+  currency,
+}: Pick<Dashboard, 'metrics' | 'currency'>) {
+  const cards = [
+    ['dashboard.metrics.roi', percent(metrics.roi), 'metric.roiTip'],
+    ['metric.chargebacks', number(metrics.chargebacks), null],
+    ['metric.chargebackRate', percent(metrics.chargeback_rate, 2), 'metric.rateTip'],
+    ['metric.chargebackAmount', brl(metrics.chargeback_amount, currency), null],
+  ] as const;
+  return (
+    <dl className="metrics-grid return-metrics">
+      {cards.map(([label, value, tip]) => (
+        <div className="metric-card" key={label}>
+          <dt className="metric-label">
+            {landingT(label)}
+            {tip && (
+              <span className="tip" tabIndex={0} aria-label={landingT(tip)}>
+                <CircleHelp size={13} />
+                <span>{landingT(tip)}</span>
+              </span>
+            )}
+          </dt>
+          <dd className="metric-value">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 export function RevenueChart({

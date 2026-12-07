@@ -48,7 +48,7 @@ test('individual login selects the authorized workspace and clears old dashboard
       };
       page.on('request', trackDashboard);
       await page.getByRole('button', { name: 'Entrar no workspace' }).click();
-      await expect(page.getByRole('heading', { name: /Sua operação em foco/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Visão geral', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Integrações', exact: true })).toHaveCount(0);
       return () => {
         page.off('request', trackDashboard);

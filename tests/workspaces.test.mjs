@@ -45,7 +45,10 @@ for (const Driver of [undefined, Database]) {
     assert.equal(created.data.name, 'Nova operação');
     assert.equal(created.data.demo, 0);
     const clean = (await dashboard(created.data.id)).data;
-    for (const value of Object.values(clean.metrics)) assert.equal(value, 0);
+    const { roi, chargeback_rate, ...countsAndAmounts } = clean.metrics;
+    assert.equal(roi, null);
+    assert.equal(chargeback_rate, null);
+    for (const value of Object.values(countsAndAmounts)) assert.equal(value, 0);
     for (const key of ['sales', 'campaigns', 'rules', 'sources', 'pages'])
       assert.equal(clean[key].length, 0);
     assert.equal(stable((await dashboard('workspace')).data), before);

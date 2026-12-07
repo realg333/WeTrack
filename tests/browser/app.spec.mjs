@@ -5,7 +5,11 @@ test('dashboard, filters, navigation, details, theme and export', async ({ page 
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/app');
   await page.getByRole('combobox', { name: 'Selecionar operação' }).selectOption('demo');
-  await expect(page.getByRole('heading', { name: 'Sua operação em foco.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Visão geral', exact: true })).toBeVisible();
+  const returns = page.locator('.return-metrics');
+  await expect(returns.locator('dt').filter({ hasText: /^ROI/ })).toBeVisible();
+  await expect(returns.locator('dt').filter({ hasText: /^Taxa de chargeback/ })).toBeVisible();
+  await expect(returns.locator('dd').first()).toHaveText(/%/);
   await expect(page.locator('.metric-value').first()).not.toHaveText('R$ 0,00');
   await expect(page.locator('.revenue-chart')).toBeVisible();
   const lastWeek = await page.locator('.metric-value').first().innerText();

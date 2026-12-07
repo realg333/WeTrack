@@ -135,6 +135,7 @@ test('fee settings persist per operation and feed dashboard, hierarchy, daily se
     assert.equal((await request('/fees?project=missing')).status, 404);
     assert.equal((await request('/fees', { project_id: 'missing', ...fees })).status, 404);
     const range = `project=demo&start=${dateKey()}&end=${dateKey()}`;
+    db.prepare("UPDATE sales SET status='chargeback' WHERE id='s_0_1'").run();
     const before = (await request(`/dashboard?${range}`)).body;
     assert.equal((await request('/fees', { project_id: 'demo', ...fees })).status, 200);
     assert.deepEqual((await request('/fees?project=demo')).body, fees);
@@ -147,6 +148,14 @@ test('fee settings persist per operation and feed dashboard, hierarchy, daily se
     assert.deepEqual(report.fees, fees);
     const expected = summarize(report.sales, report.metrics.spend, report.metrics.visits, fees);
     assert.equal(report.metrics.profit, expected.profit);
+    assert.equal(report.metrics.roi, (expected.profit / expected.spend) * 100);
+    assert.equal(report.metrics.chargebacks, 1);
+    assert.equal(report.metrics.chargeback_amount, 47.9);
+    assert.equal(report.metrics.chargeback_rate, (1 / report.sales.length) * 100);
+    const empty = (await request(`/dashboard?${range.replace('demo', 'workspace')}`)).body.metrics;
+    assert.equal(empty.roi, null);
+    assert.equal(empty.chargeback_rate, null);
+    assert.equal(empty.chargebacks, 0);
     assert.equal(report.metrics.margin, expected.margin);
     assert.equal(report.daily[0].profit, expected.profit);
     assert.equal(report.metrics.revenue, before.metrics.revenue);

@@ -6,6 +6,13 @@ export const number = (value: number) =>
   new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
 export const decimal = (value: number, digits = 2) =>
   value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const percent = (value: number | null, digits = 1) =>
+  value == null
+    ? '—'
+    : new Intl.NumberFormat(locale, {
+        style: 'percent',
+        maximumFractionDigits: digits,
+      }).format(value / 100);
 export const localDay = (value = new Date()) =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',

@@ -12,10 +12,9 @@ for (const language of languages) {
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await expect(page.getByRole('combobox', { name: 'Language / Idioma' })).toHaveValue(language);
     await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
+    const overview = await page.locator('#lp-demo-title').innerText();
     await page.goto(`/app?lang=${language}`);
-    await expect(
-      page.getByRole('heading', { name: dict['Sua operação em foco.'], exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: overview, exact: true })).toBeVisible();
     await page.getByRole('button', { name: dict['Integrações'], exact: true }).first().click();
     await expect(
       page.getByRole('heading', { name: dict['Integrações'], exact: true }),
@@ -31,11 +30,11 @@ test('language selection persists across navigation and Portuguese can be restor
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.goto('/app');
   await expect(
-    page.getByRole('heading', { name: 'Your operation in focus.', exact: true }),
+    page.getByRole('heading', { name: 'Overview', exact: true }),
   ).toBeVisible();
   await page.getByRole('combobox', { name: 'Language / Idioma' }).selectOption('pt-BR');
   await expect(
-    page.getByRole('heading', { name: 'Sua operação em foco.', exact: true }),
+    page.getByRole('heading', { name: 'Visão geral', exact: true }),
   ).toBeVisible();
 });
 

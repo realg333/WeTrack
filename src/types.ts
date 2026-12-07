@@ -102,7 +102,12 @@ export type Dashboard = {
     credit_card_percent: number;
     pix_percent: number;
   };
-  metrics: Metrics;
+  metrics: Metrics & {
+    roi: number | null;
+    chargebacks: number;
+    chargeback_rate: number | null;
+    chargeback_amount: number;
+  };
   daily: { day: string; revenue: number; spend: number; profit: number }[];
   campaigns: Campaign[];
   sales: Sale[];

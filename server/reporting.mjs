@@ -60,8 +60,14 @@ export function dashboardReport(db, p, start, end, currency = 'BRL') {
       "SELECT COUNT(DISTINCT visitor_id) AS n FROM events WHERE project_id=? AND day BETWEEN ? AND ? AND event_name='PageView'",
     )
     .get(p.id, start, end).n;
+  const summary = summarize(rows, spend, visits, fees);
+  const chargebacks = rows.filter((sale) => sale.status === 'chargeback');
   const metrics = {
-    ...summarize(rows, spend, visits, fees),
+    ...summary,
+    roi: spend ? (summary.profit / spend) * 100 : null,
+    chargebacks: chargebacks.length,
+    chargeback_rate: rows.length ? (chargebacks.length / rows.length) * 100 : null,
+    chargeback_amount: money(chargebacks.reduce((total, sale) => total + sale.amount, 0)),
     impressions: campaigns.reduce((v, c) => v + c.impressions, 0),
     clicks: campaigns.reduce((v, c) => v + c.clicks, 0),
   };
