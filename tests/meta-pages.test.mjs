@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { createApp } from '../server/app.mjs';
 import { createDatabase } from '../server/db.mjs';
-import { encrypt } from '../server/meta.mjs';
+import { createMetaService, encrypt } from '../server/meta.mjs';
 
 test('Meta Pages routes require an admin and read only Pages authorized in the workspace', async (t) => {
   const previousVersion = process.env.META_GRAPH_VERSION;
@@ -88,4 +88,54 @@ test('Meta Pages routes require an admin and read only Pages authorized in the w
       { id: '123_2', message: '', created_at: null, permalink: null, shares: null },
     ],
   });
+});
+
+test('Meta Pages falls back to the Pages explicitly granted for both permissions', async (t) => {
+  const env = { META_GRAPH_VERSION: 'v99.0', META_APP_ID: '1234', META_APP_SECRET: 'test-secret' };
+  for (const [name, value] of Object.entries(env)) {
+    const previous = process.env[name];
+    process.env[name] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[name];
+      else process.env[name] = previous;
+    });
+  }
+  const db = createDatabase(':memory:');
+  t.after(() => db.close());
+  const key = randomBytes(32);
+  db.prepare('INSERT INTO meta_connections VALUES(?,?,?,?,?)').run(
+    'workspace',
+    encrypt('user-token', key),
+    '[]',
+    new Date().toISOString(),
+    null,
+  );
+  const meta = createMetaService(db, key, async (url, { headers }) => {
+    if (url.pathname.endsWith('/me/accounts')) return Response.json({ data: [] });
+    if (url.pathname.endsWith('/debug_token')) {
+      assert.equal(url.searchParams.get('input_token'), 'user-token');
+      assert.equal(headers.Authorization, 'Bearer 1234|test-secret');
+      return Response.json({
+        data: {
+          is_valid: true,
+          app_id: '1234',
+          granular_scopes: [
+            { scope: 'pages_show_list', target_ids: ['123', '456'] },
+            { scope: 'pages_read_engagement', target_ids: ['123', '789'] },
+          ],
+        },
+      });
+    }
+    if (url.pathname === '/v99.0/') {
+      assert.equal(url.searchParams.get('ids'), '123');
+      assert.equal(headers.Authorization, 'Bearer user-token');
+      return Response.json({ 123: { id: '123', name: 'Review Page', access_token: 'page-token' } });
+    }
+    assert.equal(url.pathname, '/v99.0/123/published_posts');
+    assert.equal(headers.Authorization, 'Bearer page-token');
+    return Response.json({ data: [{ id: '123_1' }] });
+  });
+  assert.deepEqual(await meta.pagesFor('workspace'), [{ id: '123', name: 'Review Page' }]);
+  await assert.rejects(meta.publishedPagePosts('workspace', '456'), { status: 404 });
+  assert.equal((await meta.publishedPagePosts('workspace', '123'))[0].id, '123_1');
 });

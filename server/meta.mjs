@@ -75,13 +75,54 @@ export function createMetaService(db, key, transport = fetch) {
     }
     throw new Error('O relatório ultrapassou o limite de páginas. Reduza o intervalo.');
   }
-  async function authorizedPages(projectId, fields) {
+  async function pagesFromGrant(token, requestedPageId) {
+    const appId = process.env.META_APP_ID;
+    const appSecret = process.env.META_APP_SECRET;
+    if (!appId || !appSecret) return [];
+
+    // Some Business Login grants list their Page targets only in token metadata.
+    const { data } = await graph('debug_token', `${appId}|${appSecret}`, { input_token: token });
+    if (!data?.is_valid || String(data.app_id) !== appId) return [];
+    const grants = data.granular_scopes ?? [];
+    const visible = grants.find((grant) => grant.scope === 'pages_show_list')?.target_ids;
+    const readable = grants.find((grant) => grant.scope === 'pages_read_engagement')?.target_ids;
+    if (!Array.isArray(visible) || !Array.isArray(readable)) return [];
+
+    const allowed = new Set(readable);
+    const pageIds = [...new Set(visible)].filter(
+      (id) =>
+        /^\d{1,32}$/.test(id) && allowed.has(id) && (!requestedPageId || id === requestedPageId),
+    );
+    const pages = [];
+    for (let start = 0; start < pageIds.length; start += 50) {
+      const batch = pageIds.slice(start, start + 50);
+      const result = await graph('', token, {
+        ids: batch.join(','),
+        fields: 'id,name,access_token',
+      });
+      for (const id of batch) {
+        const page = result[id];
+        if (page?.id === id && typeof page.access_token === 'string' && page.access_token)
+          pages.push(page);
+      }
+    }
+    return pages;
+  }
+  async function authorizedPages(projectId, fields, requestedPageId) {
     const connection = db
       .prepare('SELECT token_cipher FROM meta_connections WHERE project_id=?')
       .get(projectId);
     if (!connection)
       throw Object.assign(new Error('Conecte o Facebook neste workspace.'), { status: 409 });
-    return list('me/accounts', decrypt(connection.token_cipher, key), { fields, limit: 50 });
+    const token = decrypt(connection.token_cipher, key);
+    const pages = await list('me/accounts', token, { fields, limit: 50 });
+    if (
+      requestedPageId
+        ? pages.some((page) => page.id === requestedPageId && page.access_token)
+        : pages.length
+    )
+      return pages;
+    return pagesFromGrant(token, requestedPageId);
   }
   async function pagesFor(projectId) {
     const pages = await authorizedPages(projectId, 'id,name');
@@ -90,7 +131,7 @@ export function createMetaService(db, key, transport = fetch) {
       .map(({ id, name }) => ({ id: String(id), name }));
   }
   async function publishedPagePosts(projectId, pageId) {
-    const pages = await authorizedPages(projectId, 'id,access_token');
+    const pages = await authorizedPages(projectId, 'id,access_token', pageId);
     const page = pages.find((item) => String(item.id) === pageId && item.access_token);
     if (!page)
       throw Object.assign(new Error('Página indisponível nesta conexão Meta.'), { status: 404 });
