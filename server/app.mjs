@@ -49,6 +49,7 @@ import { registerAccessRequests } from './access-requests.mjs';
 import { createFxReport, displayCurrency } from './fx-report.mjs';
 import { registerBillingPilot } from './billing-pilot.mjs';
 import { createIdentity } from './identity.mjs';
+import { createMetaReview } from './meta-review.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const id = (prefix) => `${prefix}_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
@@ -84,6 +85,10 @@ export function createApp(db, options = {}) {
   const password = options.password ?? process.env.ADMIN_PASSWORD;
   const pilot = options.identityPilot ?? process.env.WETRACK_IDENTITY_PILOT === '1';
   const identity = pilot && createIdentity(db, process.env.PUBLIC_URL?.startsWith('https:'));
+  const review =
+    !pilot &&
+    password &&
+    createMetaReview(db, secretKey, process.env.PUBLIC_URL?.startsWith('https:'));
   app.locals.identityPilot = pilot;
   if (options.serverless) app.set('trust proxy', 1);
   const sessionValid = (sid) =>
@@ -160,7 +165,10 @@ export function createApp(db, options = {}) {
       .map((s) => s.trim())
       .find((s) => s.startsWith('wt_session='))
       ?.slice(11);
-    if (identity && !pilotLogin) {
+    req.metaReview = review && review.principal(req);
+    if (req.metaReview) {
+      review.authorize(req, full.path, req.metaReview);
+    } else if (identity && !pilotLogin) {
       req.identityUser = identity.principal(req);
       if (!req.identityUser)
         return res.status(401).json({ error: 'Entre para acessar sua operação.' });
@@ -251,7 +259,7 @@ export function createApp(db, options = {}) {
       .find((s) => s.startsWith('wt_session='))
       ?.slice(11);
     res.json({
-      authenticated: !password || sessionValid(sid),
+      authenticated: !password || sessionValid(sid) || Boolean(review && review.principal(req)),
       local: !password,
     });
   });
@@ -274,8 +282,16 @@ export function createApp(db, options = {}) {
     if (
       password &&
       !timingSafeEqual(Buffer.from(hash(String(req.body.password))), Buffer.from(hash(password)))
-    )
-      return res.status(401).json({ error: 'Senha incorreta.' });
+    ) {
+      const reviewCookie = review && review.signIn(req.body.password);
+      if (!reviewCookie) return res.status(401).json({ error: 'Senha incorreta.' });
+      db.prepare('DELETE FROM login_attempts WHERE ip_hash=?').run(key);
+      res.setHeader('Set-Cookie', [
+        reviewCookie,
+        'wt_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0',
+      ]);
+      return res.json({ ok: true });
+    }
     db.prepare('DELETE FROM login_attempts WHERE ip_hash=?').run(key);
     const sid = randomBytes(32).toString('hex');
     db.prepare('DELETE FROM admin_sessions WHERE expires_at<?').run(Date.now());
@@ -284,6 +300,7 @@ export function createApp(db, options = {}) {
       'Set-Cookie',
       `wt_session=${sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${process.env.PUBLIC_URL?.startsWith('https:') ? '; Secure' : ''}`,
     );
+    if (review) res.append('Set-Cookie', review.clearCookie);
     res.json({ ok: true });
   });
   app.post('/api/logout', (req, res) => {
@@ -295,13 +312,16 @@ export function createApp(db, options = {}) {
       ?.slice(11);
     if (sid) db.prepare('DELETE FROM admin_sessions WHERE id_hash=?').run(hash(sid));
     res.setHeader('Set-Cookie', 'wt_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+    if (review) res.append('Set-Cookie', review.clearCookie);
     res.json({ ok: true });
   });
   app.get('/api/projects', (req, res) =>
     res.json(
-      identity
-        ? identity.projects(req.identityUser.id)
-        : db.prepare('SELECT * FROM projects ORDER BY demo DESC').all(),
+      req.metaReview
+        ? [project(req.metaReview.projectId)]
+        : identity
+          ? identity.projects(req.identityUser.id)
+          : db.prepare('SELECT * FROM projects ORDER BY demo DESC').all(),
     ),
   );
   const projectName = z.string().trim().min(2).max(80);
@@ -380,7 +400,8 @@ export function createApp(db, options = {}) {
       r = range(req.query);
     const currency = z.enum(['BRL', 'USD']).default('BRL').parse(req.query.currency);
     res.json(dashboardReport(db, p, r.start, r.end, currency));
-    if (!pilot && !options.serverless && !p.demo) void rules.run(p.id).catch(() => {});
+    if (!req.metaReview && !pilot && !options.serverless && !p.demo)
+      void rules.run(p.id).catch(() => {});
   });
   const fxReport = createFxReport(db, options.fxTransport);
   app.get('/api/dashboard/consolidated', async (req, res) => {
@@ -470,7 +491,9 @@ export function createApp(db, options = {}) {
   app.get('/api/meta/entities/:level/:id', async (req, res) => {
     const p = project(z.string().parse(req.query.project));
     const level = z.enum(['campaigns', 'adsets', 'ads']).parse(req.params.level);
-    res.json(await meta.management.inspect(p.id, level, req.params.id));
+    const entity = await meta.management.inspect(p.id, level, req.params.id);
+    if (req.metaReview) review.ad(req.metaReview, entity);
+    res.json(entity);
   });
   app.patch('/api/meta/entities/:level/:id', async (req, res) => {
     const input = z
@@ -491,7 +514,10 @@ export function createApp(db, options = {}) {
       .parse(req.body);
     project(input.project_id);
     const level = z.enum(['campaigns', 'adsets', 'ads']).parse(req.params.level);
-    res.json(await meta.management.update(input.project_id, level, req.params.id, input));
+    const guard = req.metaReview ? (entity) => review.ad(req.metaReview, entity) : undefined;
+    res.json(
+      await meta.management.update(input.project_id, level, req.params.id, input, { guard }),
+    );
   });
   app.patch('/api/ad-entities/:level/:id', (req, res) => {
     const data = z.object({ project_id: z.string(), active: z.boolean() }).parse(req.body);
@@ -606,7 +632,10 @@ export function createApp(db, options = {}) {
   });
   app.get('/api/meta/pages', async (req, res) => {
     const p = project(z.string().min(1).parse(req.query.project));
-    res.json({ pages: await meta.pagesFor(p.id) });
+    const pages = await meta.pagesFor(p.id);
+    res.json({
+      pages: req.metaReview ? pages.filter(({ id }) => id === req.metaReview.pageId) : pages,
+    });
   });
   app.get('/api/meta/pages/:id/posts', async (req, res) => {
     const p = project(z.string().min(1).parse(req.query.project));
@@ -661,6 +690,22 @@ export function createApp(db, options = {}) {
     const connection = db
       .prepare('SELECT accounts,connected_at,last_sync FROM meta_connections WHERE project_id=?')
       .get(p.id);
+    if (req.metaReview) {
+      return res.json({
+        pixels: [],
+        tokens: [],
+        providers: [],
+        capi: [],
+        meta: {
+          configured: meta.configured,
+          connected: Boolean(connection),
+          accounts: meta.accountsFor(p.id).filter(({ id }) => id === req.metaReview.accountId),
+          oauth: { ...oauth.configuration(), configured: false },
+          last_sync: connection?.last_sync,
+        },
+        base_url: process.env.PUBLIC_URL,
+      });
+    }
     res.json({
       pixels: db
         .prepare(

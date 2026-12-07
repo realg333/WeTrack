@@ -156,7 +156,7 @@ export function createMetaManagement(db, graph, accountsFor, decryptToken) {
         if (input.budget !== before.budget)
           params[before.budget_type === 'daily' ? 'daily_budget' : 'lifetime_budget'] = amount;
       }
-      guard?.();
+      guard?.(before);
       if (!Object.keys(params).length) {
         if (!automated && level === 'campaigns' && input.active !== undefined)
           db.prepare('DELETE FROM rule_campaign_state WHERE campaign_id=?').run(id);
