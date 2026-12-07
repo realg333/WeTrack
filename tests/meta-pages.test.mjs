@@ -126,10 +126,10 @@ test('Meta Pages falls back to the Pages explicitly granted for both permissions
         },
       });
     }
-    if (url.pathname === '/v99.0/') {
-      assert.equal(url.searchParams.get('ids'), '123');
+    if (url.pathname === '/v99.0/123') {
+      assert.equal(url.searchParams.get('fields'), 'id,name,access_token');
       assert.equal(headers.Authorization, 'Bearer user-token');
-      return Response.json({ 123: { id: '123', name: 'Review Page', access_token: 'page-token' } });
+      return Response.json({ id: '123', name: 'Review Page', access_token: 'page-token' });
     }
     assert.equal(url.pathname, '/v99.0/123/published_posts');
     assert.equal(headers.Authorization, 'Bearer page-token');

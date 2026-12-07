@@ -58,7 +58,7 @@ export function createMetaService(db, key, transport = fetch) {
         new Error(
           `Meta: ${result.error?.code || response.status}. Verifique a validade do token, as permissões e a versão da API.`,
         ),
-        { status: 502 },
+        { status: 502, metaCode: result.error?.code },
       );
     return result;
   }
@@ -81,7 +81,14 @@ export function createMetaService(db, key, transport = fetch) {
     if (!appId || !appSecret) return [];
 
     // Some Business Login grants list their Page targets only in token metadata.
-    const { data } = await graph('debug_token', `${appId}|${appSecret}`, { input_token: token });
+    const { data } = await graph('debug_token', `${appId}|${appSecret}`, {
+      input_token: token,
+    }).catch((error) => {
+      throw Object.assign(
+        new Error(`A Meta recusou a verificação da autorização (${error.metaCode ?? 'API'}).`),
+        { status: 502 },
+      );
+    });
     if (!data?.is_valid || String(data.app_id) !== appId) return [];
     const grants = data.granular_scopes ?? [];
     const visible = grants.find((grant) => grant.scope === 'pages_show_list')?.target_ids;
@@ -94,18 +101,30 @@ export function createMetaService(db, key, transport = fetch) {
         /^\d{1,32}$/.test(id) && allowed.has(id) && (!requestedPageId || id === requestedPageId),
     );
     const pages = [];
-    for (let start = 0; start < pageIds.length; start += 50) {
-      const batch = pageIds.slice(start, start + 50);
-      const result = await graph('', token, {
-        ids: batch.join(','),
-        fields: 'id,name,access_token',
-      });
-      for (const id of batch) {
-        const page = result[id];
-        if (page?.id === id && typeof page.access_token === 'string' && page.access_token)
+    for (let start = 0; start < pageIds.length; start += 10) {
+      const batch = await Promise.allSettled(
+        pageIds
+          .slice(start, start + 10)
+          .map((id) => graph(id, token, { fields: 'id,name,access_token' })),
+      );
+      for (const [index, result] of batch.entries()) {
+        if (result.status === 'rejected') continue;
+        const page = result.value;
+        if (
+          page?.id === pageIds[start + index] &&
+          typeof page.access_token === 'string' &&
+          page.access_token
+        )
           pages.push(page);
       }
     }
+    if (pageIds.length && !pages.length)
+      throw Object.assign(
+        new Error(
+          'A Meta confirmou as permissões, mas não liberou o acesso às Páginas selecionadas.',
+        ),
+        { status: 502 },
+      );
     return pages;
   }
   async function authorizedPages(projectId, fields, requestedPageId) {
